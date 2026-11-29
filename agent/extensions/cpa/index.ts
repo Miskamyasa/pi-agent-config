@@ -24,7 +24,7 @@ const ZERO_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 const CPA_COMPAT = { supportsDeveloperRole: false };
 
 // CPA exposes only off/high/max. Other pi levels are marked unsupported.
-const CPA_THINKING_LEVEL_MAP: ProviderModelConfig["thinkingLevelMap"] = {
+const CPA_THINKING_LEVEL_MAP: Extract<ProviderModelConfig, { type?: "chat" }>["thinkingLevelMap"] = {
   minimal: null,
   low: null,
   medium: null,
@@ -81,7 +81,6 @@ function registerModels(pi: ExtensionAPI, models: ProviderModelConfig[]): void {
     baseUrl: BASE_URL + "/v1",
     apiKey: "$CPA_API_KEY",
     api: "openai-completions",
-    compat: CPA_COMPAT,
     models,
   });
 }

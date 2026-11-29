@@ -715,7 +715,7 @@ class BtwOverlayComponent implements Component, Focusable {
 		const previousFocused = this.input.focused;
 		// Render the embedded editor unfocused: a visible cursor marker skews the framed rows.
 		this.input.focused = false;
-		let rendered: string[];
+		let rendered: readonly string[];
 		try {
 			rendered = this.input.render(Math.max(1, innerWidth));
 		} finally {

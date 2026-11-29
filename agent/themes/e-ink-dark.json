@@ -83,27 +83,5 @@
     "pageBg": "bg",
     "cardBg": "bgCard",
     "infoBg": "bgSubtle"
-  },
-  "extras": {
-    "assistantPrefix": "◇",
-    "assistantPrefixColor": "#73a7b3",
-    "userPrefixColor": "accent",
-    "dividerChar": "─",
-    "dividerColor": "borderMuted",
-    "showDivider": "false",
-    "quoteStyle": "true",
-    "userPrefix": "│",
-    "quoteChar": "┆",
-    "quoteColor": "#73a7b3",
-    "inputBorderColor": "#73a7b3",
-    "bashPromptColor": "#81a383",
-    "tagBgColor": "#73a7b3",
-    "slashSelectedColor": "#73a7b3",
-    "slashCommandColor": "#c8d0dc",
-    "slashDescriptionColor": "#8a8580",
-    "slashHintColor": "#716d68",
-    "userBoxBorderColor": "borderMuted",
-    "parensTextColor": "#73a7b3",
-    "parensBracketColor": "#9497c7"
   }
 }

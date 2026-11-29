@@ -122,6 +122,7 @@ export default function sessionName(pi: ExtensionAPI): void {
   });
 
   pi.on("before_agent_start", (event, ctx) => {
+    if (!("prompt" in event)) return;
     // A name that a stored session name or branch already produced is left alone.
     if (nameOwner !== "none" || titleStarted || name !== "") return;
     void beginTitle(ctx, event.prompt);

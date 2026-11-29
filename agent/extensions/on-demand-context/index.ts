@@ -358,7 +358,7 @@ export default function onDemandContext(pi: ExtensionAPI) {
     private outputPad: number;
     private clicked = false;
     private optionsExpanded = false;
-    private cached?: string[];
+    private cached?: readonly string[];
 
     constructor(collapsed: string, expandedText: string, outputPad: number) {
       this.collapsed = collapsed;
@@ -370,7 +370,7 @@ export default function onDemandContext(pi: ExtensionAPI) {
       return this.optionsExpanded !== this.clicked;
     }
 
-    render(width: number): string[] {
+    render(width: number): readonly string[] {
       if (!this.cached) {
         const text = this.isExpanded() ? this.expandedText : this.collapsed;
         this.cached = new Text(text, this.outputPad, 0).render(width);

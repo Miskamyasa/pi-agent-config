@@ -1,3 +1,4 @@
+import { normalizeContext, type Context } from "@earendil-works/pi-ai";
 import type { ModelRegistry } from "@earendil-works/pi-coding-agent";
 
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
@@ -5,7 +6,7 @@ const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "ma
 type Model = NonNullable<ReturnType<ModelRegistry["find"]>>;
 type Provider = NonNullable<ReturnType<ModelRegistry["getProvider"]>>;
 type StreamSimple = Provider["streamSimple"];
-type CompletionContext = Parameters<StreamSimple>[1];
+type CompletionContext = Context;
 type CompletionOptions = NonNullable<Parameters<StreamSimple>[2]>;
 type AssistantMessage = Awaited<ReturnType<ReturnType<StreamSimple>["result"]>>;
 export type ThinkingLevel = (typeof THINKING_LEVELS)[number];
@@ -67,9 +68,9 @@ export async function completeModel(
     env: auth.env,
   };
 
-  if (thinkingLevel === "off") {
-    return provider.streamSimple(effectiveModel, context, completionOptions).result();
-  }
-
-  return provider.streamSimple(effectiveModel, context, { ...completionOptions, reasoning: thinkingLevel }).result();
+  const transcript = normalizeContext(context);
+  return provider.streamSimple(effectiveModel, transcript, {
+    ...completionOptions,
+    ...(thinkingLevel === "off" ? {} : { reasoning: thinkingLevel }),
+  }).result();
 }
