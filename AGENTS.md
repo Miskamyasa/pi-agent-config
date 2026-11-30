@@ -62,7 +62,7 @@ Conventions when editing or adding an extension:
 
 Custom extensions in this repo: `on-demand-context`, `subagent`, `slye`,
 `btw`, `cpa`, `deepseek-offpeak`, `temperature`, `session-name`, `enh`,
-`read-dedup`, `read-sidebar`, `disable-pi-docs`. The `pi-tool-display` folder
+`read-dedup`, `read-sidebar`, `disable-pi-docs`, `bash-diff`. The `pi-tool-display` folder
 holds only a `config.json` (the code is the npm package `pi-tool-display`,
 declared in `settings.json` `packages`).
 

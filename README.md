@@ -15,6 +15,7 @@ Download pi at [https://pi.dev/](https://pi.dev/).
 
 ### Custom
 
+- `bash-diff` - adds styled unified diffs below bash output in the same tool container. Uses RAM snapshots of tracked and non-ignored files in the current Git repository. Keeps bash execution and `pi-tool-display` rendering unchanged. See [limits and scope](agent/extensions/bash-diff/README.md).
 - `subagent` - sub-agents (single, parallel, chain) with an isolated context (based on the pi extension examples).
 - `slye` - response rewriting in more human language (patched fork of [wtfzambo/speak-like-you-eat](https://github.com/wtfzambo/speak-like-you-eat)).
 - `btw` - ask a quick side question in an overlay without interrupting the main conversation (patched fork of [L2ncE/pi-btw](https://github.com/L2ncE/pi-btw)).

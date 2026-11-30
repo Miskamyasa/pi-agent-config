@@ -6,13 +6,6 @@
     "edit": true,
     "write": true
   },
-  "customToolOverrides": {
-    "rg": {
-      "enabled": true,
-      "kind": "generic",
-      "outputMode": "preview"
-    }
-  },
   "enableNativeUserMessageBox": true,
   "readOutputMode": "summary",
   "searchOutputMode": "count",
