@@ -16,66 +16,66 @@
  * Keys: workingDirOnly (default true).
  * Runtime toggle: /odc-working-dir-only on|off.
  */
+import {readFileSync, writeFileSync} from "node:fs"
+import {readFile} from "node:fs/promises"
+import {join, dirname, basename, isAbsolute, resolve} from "node:path"
+
 import type {
-  BuildSystemPromptOptions,
   ExtensionAPI,
   SessionEntry,
-} from "@earendil-works/pi-coding-agent";
-import { CONFIG_DIR_NAME, getAgentDir } from "@earendil-works/pi-coding-agent";
-import { Text, type AutocompleteItem, type Component, type TuiMouseEvent } from "@earendil-works/pi-tui";
-import { readFile } from "node:fs/promises";
-import { readFileSync, writeFileSync } from "node:fs";
-import { join, dirname, basename, isAbsolute, resolve } from "node:path";
+} from "@earendil-works/pi-coding-agent"
+import {CONFIG_DIR_NAME, getAgentDir} from "@earendil-works/pi-coding-agent"
+import {Text, type AutocompleteItem, type Component, type TuiMouseEvent} from "@earendil-works/pi-tui"
 
-const CONTEXT_FILENAMES = ["CLAUDE.md", "AGENTS.md"];
+const CONTEXT_FILENAMES = ["CLAUDE.md", "AGENTS.md"]
 
 // `path` arg points at a FILE (context loads from its dirname) vs a DIRECTORY.
-const FILE_PATH_TOOLS = new Set(["read", "edit", "write"]);
-const DIR_PATH_TOOLS = new Set(["grep", "ls", "find"]);
+const FILE_PATH_TOOLS = new Set(["read", "edit", "write"])
+const DIR_PATH_TOOLS = new Set(["grep", "ls", "find"])
 
 // Cap per-file size so one huge context file can't blow the prompt.
-const MAX_FILE_BYTES = 64 * 1024;
+const MAX_FILE_BYTES = 64 * 1024
 
-const GLOBAL_CONFIG_FILE = "config.json";
-const PROJECT_CONFIG_FILE = "on-demand-context.json";
+const GLOBAL_CONFIG_FILE = "config.json"
+const PROJECT_CONFIG_FILE = "on-demand-context.json"
 
-interface ContextFile {
-  path: string;
-  content: string;
+type ContextFile = {
+  path: string,
+  content: string,
 }
 
-interface DirState {
-  files: ContextFile[];
+type DirState = {
+  files: ContextFile[],
 }
 
 /** `details` payload on the injected custom message — consumed by the TUI renderer. */
-interface ContextDetails {
-  files: string[];
+type ContextDetails = {
+  files: string[],
 }
 
-interface State {
-  currentDir: string;
-  dirContexts: Map<string, DirState>;
-  piLoadedPaths: Set<string>; // files pi's startup loader already injected
-  injected: Set<string>; // files already in the conversation (injected or read)
-  inFlight: Set<string>; // dirs whose discovery is running
-  launchDir: string; // walk-up ceiling
+type State = {
+  currentDir: string,
+  dirContexts: Map<string, DirState>,
+  piLoadedPaths: Set<string>, // files pi's startup loader already injected
+  injected: Set<string>, // files already in the conversation (injected or read)
+  inFlight: Set<string>, // dirs whose discovery is running
+  launchDir: string, // walk-up ceiling
 }
 
-interface Config {
+type Config = {
   /** Only load context files under pi's launch dir. Default: true. */
-  workingDirOnly: boolean;
+  workingDirOnly: boolean,
 }
 
 // msys/git-bash emits `/c/Users/...`; node fs on win32 needs `C:\...`. No-op on Unix.
 function fromBashPath(p: string): string {
-  const m = p.match(/^\/([a-zA-Z])\/(.*)$/);
-  return m ? `${m[1].toUpperCase()}:\\${m[2].replace(/\//g, "\\")}` : p;
+  const m = /^\/([a-zA-Z])\/(.*)$/.exec(p)
+  return m ? `${m[1].toUpperCase()}:\\${m[2].replace(/\//g, "\\")}` : p
 }
 
 // Dedup key: unify separators and case so differently-spelled paths match.
 function pathKey(p: string): string {
-  return fromBashPath(p).replace(/\\/g, "/").toLowerCase();
+  return fromBashPath(p).replace(/\\/g, "/").toLowerCase()
 }
 
 // Resolve the new working dir from a bash `cd` command + its output.
@@ -86,89 +86,94 @@ export function resolveCdDir(
   currentDir: string,
   home: string,
 ): string | null {
-  const cdMatch = command.match(/^cd\s+(.+?)\s*$/);
-  const cdNoArg = /^cd\s*$/.test(command.trim());
-  if (!cdMatch && !cdNoArg) return null;
+  const cdMatch = /^cd\s+(.+?)\s*$/.exec(command)
+  const cdNoArg = /^cd\s*$/.test(command.trim())
+  if (!cdMatch && !cdNoArg) {
+    return null
+  }
 
-  if (cdNoArg) return home; // bare `cd` → home
+  if (cdNoArg) {
+    return home
+  } // bare `cd` → home
 
-  const target = cdMatch![1].replace(/\s*(&&|;)\s*pwd\s*$/, "").trim();
+  const target = (cdMatch?.[1] ?? "").replace(/\s*(&&|;)\s*pwd\s*$/, "").trim()
 
   // A trailing `pwd` reports the real dir — handles `cd -`, `~`, `$VAR`, `$(...)`.
   if (/&&\s*pwd|;\s*pwd/.test(command) && output) {
-    const lines = output.split("\n").map((l) => l.trim()).filter(Boolean);
-    if (lines.length > 0) return lines[lines.length - 1];
+    const lines = output.split("\n").map((l) => l.trim()).filter(Boolean)
+    if (lines.length > 0) {
+      return lines[lines.length - 1]
+    }
   }
-  return resolve(currentDir, target);
+  return resolve(currentDir, target)
 }
 
 // True if `child` is `parent` or inside its subtree. Case-insensitive on win32
 // (NTFS is), case-sensitive elsewhere. Pure — exported for tests.
 export function isUnderOrEqual(child: string, parent: string): boolean {
-  const c = fromBashPath(child).replace(/\\/g, "/");
-  const p = fromBashPath(parent).replace(/\\/g, "/");
-  const win = process.platform === "win32";
-  const a = win ? c.toLowerCase() : c;
-  const b = win ? p.toLowerCase() : p;
-  return a === b || a.startsWith(b.endsWith("/") ? b : b + "/");
+  const c = fromBashPath(child).replace(/\\/g, "/")
+  const p = fromBashPath(parent).replace(/\\/g, "/")
+  const win = process.platform === "win32"
+  const a = win ? c.toLowerCase() : c
+  const b = win ? p.toLowerCase() : p
+  return a === b || a.startsWith(b.endsWith("/") ? b : b + "/")
 }
 
 // Merge global + project config (project wins); drop unknown keys and
 // non-boolean values. Pure — exported for tests.
-export function mergeConfig(
-  global: Record<string, unknown>,
-  project: Record<string, unknown>,
-): Config {
-  const m = { ...global, ...project };
-  return {
-    workingDirOnly: boolOr(m.workingDirOnly, true),
-  };
-}
-
 function boolOr(v: unknown, dflt: boolean): boolean {
-  return typeof v === "boolean" ? v : dflt;
-}
-
-// Persist one option to the GLOBAL config file. The /odc-* commands are
-// user-initiated, so writing global config from them is safe even for
-// untrusted projects; per-project files stay file-edited.
-function persistGlobalConfig(
-  key: "workingDirOnly",
-  value: boolean,
-): string | null {
-  const p = join(getAgentDir(), "extensions", "on-demand-context", GLOBAL_CONFIG_FILE);
-  try {
-    const cur = readJsonFile(p);
-    cur[key] = value;
-    writeFileSync(p, JSON.stringify(cur, null, 2) + "\n", "utf-8");
-    return null;
-  } catch (err) {
-    return `failed to save ${key} to ${p}: ${err}`;
-  }
+  return typeof v === "boolean" ? v : dflt
 }
 
 function readJsonFile(p: string): Record<string, unknown> {
   try {
-    const v = JSON.parse(readFileSync(p, "utf-8"));
+    const v: unknown = JSON.parse(readFileSync(p, "utf-8"))
     return v && typeof v === "object" && !Array.isArray(v)
       ? (v as Record<string, unknown>)
-      : {};
-  } catch (err) {
-    if ((err as { code?: string } | null)?.code !== "ENOENT") {
-      console.error(`on-demand-context: bad config at ${p}: ${err}`);
+      : {}
+  }
+  catch (err) {
+    if ((err as {code?: string} | null)?.code !== "ENOENT") {
+      console.error(`on-demand-context: bad config at ${p}: ${String(err)}`)
     }
-    return {};
+    return {}
+  }
+}
+
+export function mergeConfig(
+  global: Record<string, unknown>,
+  project: Record<string, unknown>,
+): Config {
+  const m = {...global, ...project}
+  return {
+    workingDirOnly: boolOr(m.workingDirOnly, true),
+  }
+}
+
+function persistGlobalConfig(
+  key: "workingDirOnly",
+  value: boolean,
+): string | null {
+  const p = join(getAgentDir(), "extensions", "on-demand-context", GLOBAL_CONFIG_FILE)
+  try {
+    const cur = readJsonFile(p)
+    cur[key] = value
+    writeFileSync(p, JSON.stringify(cur, null, 2) + "\n", "utf-8")
+    return null
+  }
+  catch (err) {
+    return `failed to save ${key} to ${p}: ${String(err)}`
   }
 }
 
 // The project file is skipped unless the project is trusted: an untrusted
 // project must not steer a user/global extension's behavior.
 export function loadConfig(cwd: string, projectTrusted: boolean): Config {
-  const g = readJsonFile(join(getAgentDir(), "extensions", "on-demand-context", GLOBAL_CONFIG_FILE));
+  const g = readJsonFile(join(getAgentDir(), "extensions", "on-demand-context", GLOBAL_CONFIG_FILE))
   const p = projectTrusted
     ? readJsonFile(join(cwd, CONFIG_DIR_NAME, PROJECT_CONFIG_FILE))
-    : {};
-  return mergeConfig(g, p);
+    : {}
+  return mergeConfig(g, p)
 }
 
 // For non-bash file/dir tools, the directory whose context should load,
@@ -180,28 +185,38 @@ export function dirForToolEvent(
   input: Record<string, unknown> | undefined,
   baseDir: string,
 ): string | null {
-  const isFile = FILE_PATH_TOOLS.has(toolName);
-  const isDir = DIR_PATH_TOOLS.has(toolName);
-  if (!isFile && !isDir) return null;
+  const isFile = FILE_PATH_TOOLS.has(toolName)
+  const isDir = DIR_PATH_TOOLS.has(toolName)
+  if (!isFile && !isDir) {
+    return null
+  }
 
-  const rawPath = input?.path ?? input?.file_path;
-  const raw = typeof rawPath === "string" ? rawPath : undefined;
-  if (isFile && !raw) return null;
-  const p = raw ? fromBashPath(raw) : baseDir;
-  const abs = isAbsolute(p) ? p : resolve(baseDir, p);
-  return isFile ? dirname(abs) : abs;
+  const rawPath = input?.path ?? input?.file_path
+  const raw = typeof rawPath === "string" ? rawPath : undefined
+  if (isFile && !raw) {
+    return null
+  }
+  const p = raw ? fromBashPath(raw) : baseDir
+  const abs = isAbsolute(p) ? p : resolve(baseDir, p)
+  return isFile ? dirname(abs) : abs
 }
 
 // LOCAL PATCH: only `read` delivers a context file's full content in its
 // tool result — edit/write results carry diffs, so those still inject.
 function markReadContextFiles(s: State, toolName: string, input: Record<string, unknown> | undefined): void {
-  if (toolName !== "read") return;
-  const raw = input?.path ?? input?.file_path;
-  if (typeof raw !== "string") return;
-  const p = fromBashPath(raw);
-  if (!CONTEXT_FILENAMES.includes(basename(p))) return;
-  const abs = isAbsolute(p) ? p : resolve(s.launchDir, p);
-  s.injected.add(pathKey(abs));
+  if (toolName !== "read") {
+    return
+  }
+  const raw = input?.path ?? input?.file_path
+  if (typeof raw !== "string") {
+    return
+  }
+  const p = fromBashPath(raw)
+  if (!CONTEXT_FILENAMES.includes(basename(p))) {
+    return
+  }
+  const abs = isAbsolute(p) ? p : resolve(s.launchDir, p)
+  s.injected.add(pathKey(abs))
 }
 
 // Re-seed the dedup set from the active branch. /reload, /fork, and /resume
@@ -215,38 +230,53 @@ export function restoreInjectedFromBranch(
 ): void {
   // read toolCall id → dedup key, resolved on the matching tool result so
   // failed reads stay unmarked, like the live tool_result path.
-  const pendingReads = new Map<string, string>();
+  const pendingReads = new Map<string, string>()
   for (const entry of entries) {
     if (entry.type === "custom_message") {
-      if (entry.customType !== "on-demand-context") continue;
-      const files = entry.details as ContextDetails | undefined;
-      if (!files || !Array.isArray(files.files)) continue;
-      for (const f of files.files) {
-        if (typeof f === "string") injected.add(pathKey(f));
+      if (entry.customType !== "on-demand-context") {
+        continue
       }
-      continue;
+      const files = entry.details as ContextDetails | undefined
+      if (!files || !Array.isArray(files.files)) {
+        continue
+      }
+      for (const f of files.files) {
+        if (typeof f === "string") {
+          injected.add(pathKey(f))
+        }
+      }
+      continue
     }
-    if (entry.type !== "message") continue;
-    const msg = entry.message;
+    if (entry.type !== "message") {
+      continue
+    }
+    const msg = entry.message
     if (msg.role === "assistant") {
       for (const c of msg.content) {
-        if (c.type !== "toolCall" || c.name !== "read") continue;
-        const raw = c.arguments?.path ?? c.arguments?.file_path;
-        if (typeof raw !== "string") continue;
-        const p = fromBashPath(raw);
-        if (!CONTEXT_FILENAMES.includes(basename(p))) continue;
-        const abs = isAbsolute(p) ? p : resolve(baseDir, p);
-        pendingReads.set(c.id, pathKey(abs));
+        if (c.type !== "toolCall" || c.name !== "read") {
+          continue
+        }
+        const raw = c.arguments.path ?? c.arguments.file_path
+        if (typeof raw !== "string") {
+          continue
+        }
+        const p = fromBashPath(raw)
+        if (!CONTEXT_FILENAMES.includes(basename(p))) {
+          continue
+        }
+        const abs = isAbsolute(p) ? p : resolve(baseDir, p)
+        pendingReads.set(c.id, pathKey(abs))
       }
-    } else if (msg.role === "toolResult") {
+    }
+    else if (msg.role === "toolResult") {
       if (msg.isError) {
-        pendingReads.delete(msg.toolCallId);
-        continue;
+        pendingReads.delete(msg.toolCallId)
+        continue
       }
-      const key = pendingReads.get(msg.toolCallId);
+      const key = pendingReads.get(msg.toolCallId)
       if (key !== undefined) {
-        injected.add(key);
-        pendingReads.delete(msg.toolCallId);
+        injected.add(key)
+        pendingReads.delete(msg.toolCallId)
       }
     }
   }
@@ -256,44 +286,49 @@ export async function discoverContextFiles(
   rootDir: string,
   ceiling: string,
 ): Promise<ContextFile[]> {
-  const found = new Map<string, string>();
-  rootDir = fromBashPath(rootDir);
-  ceiling = fromBashPath(ceiling);
-  let dir = isAbsolute(rootDir) ? rootDir : resolve(process.cwd(), rootDir);
-  const stopAt = isAbsolute(ceiling) ? ceiling : resolve(process.cwd(), ceiling);
+  const found = new Map<string, string>()
+  rootDir = fromBashPath(rootDir)
+  ceiling = fromBashPath(ceiling)
+  let dir = isAbsolute(rootDir) ? rootDir : resolve(process.cwd(), rootDir)
+  const stopAt = isAbsolute(ceiling) ? ceiling : resolve(process.cwd(), ceiling)
 
-  while (true) {
+  for (;;) {
     for (const name of CONTEXT_FILENAMES) {
-      const filePath = join(dir, name);
+      const filePath = join(dir, name)
       if (!found.has(filePath)) {
         try {
-          let content = await readFile(filePath, "utf-8");
+          let content = await readFile(filePath, "utf-8")
           if (content.length > MAX_FILE_BYTES) {
-            content = content.slice(0, MAX_FILE_BYTES) + "\n\n[...truncated]";
+            content = content.slice(0, MAX_FILE_BYTES) + "\n\n[...truncated]"
           }
           if (content.trim().length > 0) {
-            found.set(filePath, content);
+            found.set(filePath, content)
           }
-        } catch {
+        }
+        catch {
           // File doesn't exist — continue
         }
       }
     }
 
-    if (dir === stopAt) break; // launch dir — don't scan parents
-    const parent = dirname(dir);
-    if (parent === dir) break; // filesystem root
-    dir = parent;
+    if (dir === stopAt) {
+      break
+    } // launch dir — don't scan parents
+    const parent = dirname(dir)
+    if (parent === dir) {
+      break
+    } // filesystem root
+    dir = parent
   }
 
   // Contract: deepest-first (files[0] = deepest) — buildContextBlock and
   // pickNewFiles depend on it.
-  return [...found.entries()].map(([path, content]) => ({ path, content }));
+  return [...found.entries()].map(([path, content]) => ({path, content}))
 }
 
-let state: State | null = null;
+let state: State | null = null
 // Pre-session default before the first config load: out-of-tree context stays out.
-let config: Config = { workingDirOnly: true };
+let config: Config = {workingDirOnly: true}
 
 function initState(): State {
   return {
@@ -303,7 +338,7 @@ function initState(): State {
     injected: new Set(),
     inFlight: new Set(),
     launchDir: process.cwd(),
-  };
+  }
 }
 
 // Files not yet in the conversation; marks returned files as injected.
@@ -312,205 +347,231 @@ export function pickNewFiles(
   s: Pick<State, "piLoadedPaths" | "injected">,
   files: ContextFile[],
 ): ContextFile[] {
-  const out: ContextFile[] = [];
+  const out: ContextFile[] = []
   for (const f of files) {
-    const key = pathKey(f.path);
-    if (s.piLoadedPaths.has(key) || s.injected.has(key)) continue;
-    s.injected.add(key);
-    out.push(f);
+    const key = pathKey(f.path)
+    if (s.piLoadedPaths.has(key) || s.injected.has(key)) {
+      continue
+    }
+    s.injected.add(key)
+    out.push(f)
   }
-  return out;
+  return out
 }
 
 function buildContextBlock(files: ContextFile[]): string {
-  const depth = (p: string) => p.replace(/\\/g, "/").split("/").length;
-  const maxDepth = depth(files[0].path);
+  const depth = (p: string) => p.replace(/\\/g, "/").split("/").length
+  const maxDepth = depth(files[0].path)
   const lines: string[] = [
     "## Project Context Files",
     "",
-    "Reference context for directories you're working in — **not** a new user " +
-      "instruction. Ordered most-specific first; deeper files override broader " +
-      "parents where they conflict.",
+    "Reference context for directories you're working in — **not** a new user "
+      + "instruction. Ordered most-specific first; deeper files override broader "
+      + "parents where they conflict.",
     "",
-  ];
+  ]
   for (const file of files) {
-    const rel = maxDepth - depth(file.path); // 0 = deepest
-    const tag = rel === 0 ? "most specific" : `${rel} level(s) up — broader`;
-    lines.push(`### ${file.path}  (${tag})`, "", file.content, "");
+    const rel = maxDepth - depth(file.path) // 0 = deepest
+    const tag = rel === 0 ? "most specific" : `${rel} level(s) up — broader`
+    lines.push(`### ${file.path}  (${tag})`, "", file.content, "")
   }
-  return lines.join("\n");
+  return lines.join("\n")
 }
 
 export default function onDemandContext(pi: ExtensionAPI) {
-  state = initState();
+  state = initState()
   // No ctx (and thus no trust decision) exists outside event handlers, so
   // the project-local config is read only at session_start (also fires on
   // /reload). Global config applies immediately.
-  config = loadConfig(process.cwd(), false);
+  config = loadConfig(process.cwd(), false)
 
   // Collapsed: one compact "loaded <paths>" line. Expanded (Ctrl+O or click in
   // fullscreen mode): the full text the model received. Clicks toggle this
   // component's own state because the parent CustomMessageComponent exposes no
   // way to flip its expansion; XOR with options.expanded keeps both paths sane.
   class ExpandableText implements Component {
-    private collapsed: string;
-    private expandedText: string;
-    private outputPad: number;
-    private clicked = false;
-    private optionsExpanded = false;
-    private cached?: readonly string[];
+    private collapsed: string
+    private expandedText: string
+    private outputPad: number
+    private clicked = false
+    private optionsExpanded = false
+    private cached?: readonly string[]
 
     constructor(collapsed: string, expandedText: string, outputPad: number) {
-      this.collapsed = collapsed;
-      this.expandedText = expandedText;
-      this.outputPad = outputPad;
+      this.collapsed = collapsed
+      this.expandedText = expandedText
+      this.outputPad = outputPad
     }
 
     private isExpanded(): boolean {
-      return this.optionsExpanded !== this.clicked;
+      return this.optionsExpanded !== this.clicked
     }
 
     render(width: number): readonly string[] {
       if (!this.cached) {
-        const text = this.isExpanded() ? this.expandedText : this.collapsed;
-        this.cached = new Text(text, this.outputPad, 0).render(width);
+        const text = this.isExpanded() ? this.expandedText : this.collapsed
+        this.cached = new Text(text, this.outputPad, 0).render(width)
       }
-      return this.cached;
+      return this.cached
     }
 
     setOptionsExpanded(v: boolean): void {
       if (this.optionsExpanded !== v) {
-        this.optionsExpanded = v;
-        this.cached = undefined;
+        this.optionsExpanded = v
+        this.cached = undefined
       }
     }
 
     handleMouse(event: TuiMouseEvent) {
-      if (event.type !== "click" || event.button !== "left") return undefined;
-      this.clicked = !this.clicked;
-      this.cached = undefined;
-      return { handled: true };
+      if (event.type !== "click" || event.button !== "left") {
+        return undefined
+      }
+      this.clicked = !this.clicked
+      this.cached = undefined
+      return {handled: true}
     }
 
     invalidate(): void {
-      this.cached = undefined;
+      this.cached = undefined
     }
   }
 
   pi.registerMessageRenderer<ContextDetails>("on-demand-context", (message, options, theme) => {
-    const files = message.details?.files;
-    const paths = files && files.length > 0 ? files.join(", ") : "context files";
+    const files = message.details?.files
+    const paths = files && files.length > 0 ? files.join(", ") : "context files"
     const collapsed =
-      theme.fg("customMessageLabel", "loaded ") +
-      theme.fg("muted", paths) +
-      theme.fg("muted", " (click to expand)");
+      theme.fg("customMessageLabel", "loaded ")
+      + theme.fg("muted", paths)
+      + theme.fg("muted", " (click to expand)")
     const expandedText =
       typeof message.content === "string"
         ? message.content
-        : message.content.filter((c) => c.type === "text").map((c) => c.text).join("\n");
-    const component = new ExpandableText(collapsed, expandedText, options.outputPad);
-    component.setOptionsExpanded(options.expanded);
-    return component;
-  });
+        : message.content.filter((c) => c.type === "text").map((c) => c.text).join("\n")
+    const component = new ExpandableText(collapsed, expandedText, options.outputPad)
+    component.setOptionsExpanded(options.expanded)
+    return component
+  })
 
   pi.on("tool_result", async (event) => {
-    if (!state || event.isError) return;
-
-    let targetDir: string | null = null;
-
-    if (event.toolName === "bash") {
-      const command = String(event.input?.command);
-      const rawOutput = (event.content ?? [])
-        .filter((c) => c.type === "text")
-        .map((c) => c.text)
-        .join("\n");
-    const output = rawOutput.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, "").trim();
-
-      const home = process.env.HOME ?? process.env.USERPROFILE ?? state.currentDir;
-      const newDir = resolveCdDir(command, output, state.currentDir, home);
-
-      if (!newDir || !isAbsolute(newDir) || newDir.length < 2) return;
-      if (newDir === state.currentDir) return; // no actual change
-
-      state.currentDir = newDir;
-      targetDir = newDir;
-    } else {
-      // File/dir tools load context but never move currentDir — the bash
-      // subshell owns that.
-      targetDir = dirForToolEvent(event.toolName, event.input, state.launchDir);
-      // LOCAL PATCH: a directly-read context file must not be injected again.
-      markReadContextFiles(state, event.toolName, event.input);
+    if (!state || event.isError) {
+      return
     }
 
-    if (!targetDir) return;
-    const dir = fromBashPath(targetDir);
+    let targetDir: string | null
+
+    if (event.toolName === "bash") {
+      const command = String(event.input.command)
+      const rawOutput = event.content
+        .filter((c) => c.type === "text")
+        .map((c) => c.text)
+        .join("\n")
+      // eslint-disable-next-line no-control-regex -- ANSI escape sequences must match literally
+      const output = rawOutput.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, "").trim()
+
+      const home = process.env.HOME ?? process.env.USERPROFILE ?? state.currentDir
+      const newDir = resolveCdDir(command, output, state.currentDir, home)
+
+      if (!newDir || !isAbsolute(newDir) || newDir.length < 2) {
+        return
+      }
+      if (newDir === state.currentDir) {
+        return
+      } // no actual change
+
+      state.currentDir = newDir
+      targetDir = newDir
+    }
+    else {
+      // File/dir tools load context but never move currentDir — the bash
+      // subshell owns that.
+      targetDir = dirForToolEvent(event.toolName, event.input, state.launchDir)
+      // LOCAL PATCH: a directly-read context file must not be injected again.
+      markReadContextFiles(state, event.toolName, event.input)
+    }
+
+    if (!targetDir) {
+      return
+    }
+    const dir = fromBashPath(targetDir)
 
     // workingDirOnly: skip dirs outside the launch subtree — that's where
     // ~/CLAUDE.md and other unrelated context files leak in from. Discovery
     // only finds files at-or-above the touched dir, so this equals "only
     // files under the working directory".
-    if (config.workingDirOnly && !isUnderOrEqual(dir, state.launchDir)) return;
+    if (config.workingDirOnly && !isUnderOrEqual(dir, state.launchDir)) {
+      return
+    }
 
-    if (state.dirContexts.has(dir) || state.inFlight.has(dir)) return;
+    if (state.dirContexts.has(dir) || state.inFlight.has(dir)) {
+      return
+    }
 
     // Discover and inject synchronously: pi drains the steering queue only
     // at iteration boundaries, so fire-and-forget discovery would land the
     // context one full assistant turn late. Cost: a few ms of local reads.
-    state.inFlight.add(dir);
+    state.inFlight.add(dir)
     try {
-      const files = await discoverContextFiles(dir, state.launchDir);
-      if (!state) return;
-      state.dirContexts.set(dir, { files });
-      const fresh = pickNewFiles(state, files);
-      if (fresh.length === 0) return;
-      await pi.sendMessage(
+      const files = await discoverContextFiles(dir, state.launchDir)
+      state.dirContexts.set(dir, {files})
+      const fresh = pickNewFiles(state, files)
+      if (fresh.length === 0) {
+        return
+      }
+      pi.sendMessage(
         {
           customType: "on-demand-context",
-          content: [{ type: "text", text: buildContextBlock(fresh) }],
+          content: [{type: "text", text: buildContextBlock(fresh)}],
           display: true,
-          details: { files: fresh.map((f) => f.path) },
+          details: {files: fresh.map((f) => f.path)},
         },
-        { deliverAs: "steer" },
-      );
-    } finally {
-      state?.inFlight.delete(dir);
+        {deliverAs: "steer"},
+      )
     }
-  });
+    finally {
+      state.inFlight.delete(dir)
+    }
+  })
 
   // Seed the dedup set with pi's own startup context files so we never
   // re-inject what's already in the system prompt.
   pi.on("before_agent_start", (event) => {
-    if (!state) return;
-    for (const cf of event.systemPromptOptions?.contextFiles ?? []) {
-      const p = typeof cf === "string" ? cf : cf?.path;
-      if (p) state.piLoadedPaths.add(pathKey(p));
+    if (!state) {
+      return
     }
-  });
+    for (const cf of event.systemPromptOptions.contextFiles) {
+      const p = typeof cf === "string" ? cf : cf.path
+      if (p) {
+        state.piLoadedPaths.add(pathKey(p))
+      }
+    }
+  })
 
   pi.registerCommand("list-context", {
     description: "List all loaded context files and their source directories.",
+    // eslint-disable-next-line @typescript-eslint/require-await -- command handlers must return Promise<void>
     handler: async (_args, ctx) => {
-      const cfg = `workingDirOnly ${config.workingDirOnly ? "on" : "off"}`;
+      const cfg = `workingDirOnly ${config.workingDirOnly ? "on" : "off"}`
       if (!state || state.dirContexts.size === 0) {
-        ctx.ui.notify(`No context files loaded yet. (config: ${cfg})`, "info");
-        return;
+        ctx.ui.notify(`No context files loaded yet. (config: ${cfg})`, "info")
+        return
       }
 
-      const lines: string[] = [`(config: ${cfg})`];
+      const lines: string[] = [`(config: ${cfg})`]
       for (const [dir, dirState] of state.dirContexts) {
-        lines.push(`\n${dir}:`);
+        lines.push(`\n${dir}:`)
         if (dirState.files.length === 0) {
-          lines.push("  (no context files)");
-        } else {
+          lines.push("  (no context files)")
+        }
+        else {
           for (const f of dirState.files) {
-            lines.push(`  - ${f.path}`);
+            lines.push(`  - ${f.path}`)
           }
         }
       }
 
-      ctx.ui.notify(lines.join("\n"), "info");
+      ctx.ui.notify(lines.join("\n"), "info")
     },
-  });
+  })
 
   // Runtime toggles: apply immediately and persist to the global config.
   const toggleCommand = (
@@ -522,35 +583,36 @@ export default function onDemandContext(pi: ExtensionAPI) {
       getArgumentCompletions: (prefix: string): AutocompleteItem[] =>
         ["on", "off"]
           .filter((v) => v.startsWith(prefix.toLowerCase()))
-          .map((v) => ({ value: v, label: v })),
+          .map((v) => ({value: v, label: v})),
+      // eslint-disable-next-line @typescript-eslint/require-await -- command handlers must return Promise<void>
       handler: async (args: string, ctx) => {
-        const arg = (args ?? "").trim().toLowerCase();
+        const arg = args.trim().toLowerCase()
         if (arg === "") {
-          ctx.ui.notify(`${key}: ${config[key] ? "on" : "off"}`, "info");
-          return;
+          ctx.ui.notify(`${key}: ${config[key] ? "on" : "off"}`, "info")
+          return
         }
-        const value = arg === "on" || arg === "true";
+        const value = arg === "on" || arg === "true"
         if (!value && arg !== "off" && arg !== "false") {
-          ctx.ui.notify(`usage: /odc-${name} on|off`, "info");
-          return;
+          ctx.ui.notify(`usage: /odc-${name} on|off`, "info")
+          return
         }
-        config[key] = value;
-        const err = persistGlobalConfig(key, value);
+        config[key] = value
+        const err = persistGlobalConfig(key, value)
         ctx.ui.notify(
           err ?? `${key}: ${value ? "on" : "off"} (saved to global config)`,
           "info",
-        );
+        )
       },
-    });
-  };
-  toggleCommand("working-dir-only", "workingDirOnly");
+    })
+  }
+  toggleCommand("working-dir-only", "workingDirOnly")
 
   // Fires on startup, /new, /resume, /fork, AND /reload — config edits apply
   // on the next reload. /resume, /fork, and /reload keep the conversation, so
   // restore dedup marks from the branch; /new has an empty branch (no-op).
   pi.on("session_start", (_event, ctx) => {
-    state = initState();
-    config = loadConfig(ctx.cwd, ctx.isProjectTrusted());
-    restoreInjectedFromBranch(ctx.sessionManager.getBranch(), state.injected, ctx.cwd);
-  });
+    state = initState()
+    config = loadConfig(ctx.cwd, ctx.isProjectTrusted())
+    restoreInjectedFromBranch(ctx.sessionManager.getBranch(), state.injected, ctx.cwd)
+  })
 }

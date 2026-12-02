@@ -139,14 +139,22 @@ add the path to the root `.gitignore`. `pi-cpa.json` and
 
 ## Validating changes
 
-1. Typecheck from `agent/extensions/`:
+1. Typecheck and lint from `agent/extensions/`:
 
    ```
    pnpm exec tsc --noEmit
+   pnpm exec eslint .
    ```
 
-   This is the only static check. There is no test suite (the `test` script
-   is a stub).
+   ESLint uses `agent/extensions/eslint.config.mjs` with
+   `@miskamyasa/eslint-config`, and its lint root is `agent/extensions/` only.
+   The `.mjs` extension is required: pi treats `agent/extensions/*.ts` as
+   extensions. The React configs are off, JSONC is on, and
+   `import-x/no-default-export` is off for extension entry files.
+   `pnpm exec eslint . --fix` rewrites style: no semicolons, Stroustrup braces,
+   `{a}` spacing, sorted imports.
+
+   There is no test suite (the `test` script is a stub).
 
 2. Reload pi (`/reload`) or restart to load the changed extension. The
    `on-demand-context` extension re-inits on `/reload` (its `session_start`

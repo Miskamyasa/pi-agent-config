@@ -8,8 +8,8 @@
  * only disables distillation. The bar keeps working with the heuristic name and
  * reports the reason once per session.
  */
-import { loadModelConfig, type ModelRef } from "../shared/config.ts";
+import {loadModelConfig, type ModelRef} from "../shared/config.ts"
 
 export function loadConfig(): ModelRef | null {
-  return loadModelConfig("session-name");
+  return loadModelConfig("session-name")
 }

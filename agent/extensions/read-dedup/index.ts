@@ -9,34 +9,35 @@
  * covered by an earlier full read, or an earlier result that left the context
  * (compaction) returns the real content.
  */
+import {resolve} from "node:path"
+
 import {
   estimateTokens,
   isReadToolResult,
   type ExtensionAPI,
   type ExtensionContext,
   type SessionEntry,
-} from "@earendil-works/pi-coding-agent";
-import { resolve } from "node:path";
+} from "@earendil-works/pi-coding-agent"
 
 /** Marks a result this extension replaced. */
-const NOTICE_PREFIX = "[read-dedup]";
+const NOTICE_PREFIX = "[read-dedup]"
 
-interface PriorRead {
-  toolCallId: string;
-  path: string;
-  offset?: number;
-  limit?: number;
-  text: string;
+type PriorRead = {
+  toolCallId: string,
+  path: string,
+  offset?: number,
+  limit?: number,
+  text: string,
 }
 
 function numberArg(args: Record<string, unknown>, key: string): number | undefined {
-  const value = args[key];
-  return typeof value === "number" ? value : undefined;
+  const value = args[key]
+  return typeof value === "number" ? value : undefined
 }
 
 /** A read with no offset and no limit asks for the whole file. */
-export function isFullRead(read: { offset?: number; limit?: number }): boolean {
-  return read.offset === undefined && read.limit === undefined;
+export function isFullRead(read: {offset?: number, limit?: number}): boolean {
+  return read.offset === undefined && read.limit === undefined
 }
 
 /**
@@ -44,16 +45,18 @@ export function isFullRead(read: { offset?: number; limit?: number }): boolean {
  * before the end of the file. It is tool metadata, not file content, so the
  * containment check must ignore it.
  */
-const CONTINUATION_FOOTER = /\n\n\[[^\]]*Use offset=\d+ to continue\.\]$/;
+const CONTINUATION_FOOTER = /\n\n\[[^\]]*Use offset=\d+ to continue\.\]$/
 
 export function stripContinuationFooter(text: string): string {
-  return text.replace(CONTINUATION_FOOTER, "");
+  return text.replace(CONTINUATION_FOOTER, "")
 }
 
 /** Text of a single-text-block result. Images and multi-block results return undefined. */
-export function textOf(content: readonly { type: string; text?: string }[]): string | undefined {
-  if (content.length !== 1 || content[0].type !== "text") return undefined;
-  return content[0].text;
+export function textOf(content: readonly {type: string, text?: string}[]): string | undefined {
+  if (content.length !== 1 || content[0].type !== "text") {
+    return undefined
+  }
+  return content[0].text
 }
 
 /**
@@ -62,25 +65,35 @@ export function textOf(content: readonly { type: string; text?: string }[]): str
  * not hide the original read from a later comparison.
  */
 export function collectPriorReads(entries: SessionEntry[], cwd: string): PriorRead[] {
-  const calls = new Map<string, Record<string, unknown>>();
-  const reads: PriorRead[] = [];
+  const calls = new Map<string, Record<string, unknown>>()
+  const reads: PriorRead[] = []
 
   for (const entry of entries) {
-    if (entry.type !== "message") continue;
-    const message = entry.message;
+    if (entry.type !== "message") {
+      continue
+    }
+    const message = entry.message
 
     if (message.role === "assistant") {
       for (const block of message.content) {
-        if (block.type === "toolCall" && block.name === "read") calls.set(block.id, block.arguments);
+        if (block.type === "toolCall" && block.name === "read") {
+          calls.set(block.id, block.arguments)
+        }
       }
-      continue;
+      continue
     }
 
-    if (message.role !== "toolResult" || message.toolName !== "read" || message.isError) continue;
-    const args = calls.get(message.toolCallId);
-    if (args === undefined || typeof args.path !== "string") continue;
-    const text = textOf(message.content);
-    if (text === undefined || text.startsWith(NOTICE_PREFIX)) continue;
+    if (message.role !== "toolResult" || message.toolName !== "read" || message.isError) {
+      continue
+    }
+    const args = calls.get(message.toolCallId)
+    if (args === undefined || typeof args.path !== "string") {
+      continue
+    }
+    const text = textOf(message.content)
+    if (text === undefined || text.startsWith(NOTICE_PREFIX)) {
+      continue
+    }
 
     reads.push({
       toolCallId: message.toolCallId,
@@ -88,89 +101,115 @@ export function collectPriorReads(entries: SessionEntry[], cwd: string): PriorRe
       offset: numberArg(args, "offset"),
       limit: numberArg(args, "limit"),
       text,
-    });
+    })
   }
 
-  return reads;
+  return reads
 }
 
 /** Tool call IDs that the next model request still sees. */
-export function visibleReadIds(messages: readonly { role: string; toolCallId?: string }[]): Set<string> {
-  const ids = new Set<string>();
+export function visibleReadIds(messages: readonly {role: string, toolCallId?: string}[]): Set<string> {
+  const ids = new Set<string>()
   for (const message of messages) {
-    if (message.role === "toolResult" && message.toolCallId !== undefined) ids.add(message.toolCallId);
+    if (message.role === "toolResult" && message.toolCallId !== undefined) {
+      ids.add(message.toolCallId)
+    }
   }
-  return ids;
+  return ids
 }
 
 export function notice(read: PriorRead): string {
   const range =
     read.offset === undefined && read.limit === undefined
       ? "the whole file"
-      : `offset=${read.offset ?? 1}${read.limit === undefined ? "" : `, limit=${read.limit}`}`;
+      : `offset=${read.offset ?? 1}${read.limit === undefined ? "" : `, limit=${read.limit}`}`
 
   return (
-    `${NOTICE_PREFIX} ${read.path} is unchanged since your earlier read of ${range}. ` +
-    "That content is still in your context, so this result was not repeated."
-  );
+    `${NOTICE_PREFIX} ${read.path} is unchanged since your earlier read of ${range}. `
+    + "That content is still in your context, so this result was not repeated."
+  )
 }
 
 export function savedTokens(entries: SessionEntry[]): number {
-  let total = 0;
+  let total = 0
   for (const entry of entries) {
-    if (entry.type !== "message" || entry.message.role !== "toolResult" || entry.message.toolName !== "read") continue;
-    const details = entry.message.details;
-    if (!details || typeof details !== "object" || !("readDedup" in details)) continue;
-    const stats = details.readDedup;
-    if (!stats || typeof stats !== "object" || !("savedTokens" in stats)) continue;
-    const value = stats.savedTokens;
-    if (typeof value === "number" && Number.isFinite(value) && value > 0) total += value;
+    if (entry.type !== "message" || entry.message.role !== "toolResult" || entry.message.toolName !== "read") {
+      continue
+    }
+    const details = entry.message.details
+    if (!details || typeof details !== "object" || !("readDedup" in details)) {
+      continue
+    }
+    const stats = details.readDedup
+    if (!stats || typeof stats !== "object" || !("savedTokens" in stats)) {
+      continue
+    }
+    const value = stats.savedTokens
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+      total += value
+    }
   }
-  return total;
+  return total
 }
 
 export function formatSavings(tokens: number): string {
-  const amount = tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1)}k`;
-  return `≈${amount} \udb80\uddab `;
+  const amount = tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1)}k`
+  return `≈${amount} \udb80\uddab `
 }
 
 export default function readDedup(pi: ExtensionAPI): void {
   function publish(ctx: ExtensionContext, additionalTokens = 0): void {
-    if (!ctx.hasUI) return;
-    const total = savedTokens(ctx.sessionManager.getBranch()) + additionalTokens;
-    ctx.ui.setStatus("read-dedup", ctx.ui.theme.fg("dim", formatSavings(total)));
+    if (!ctx.hasUI) {
+      return
+    }
+    const total = savedTokens(ctx.sessionManager.getBranch()) + additionalTokens
+    ctx.ui.setStatus("read-dedup", ctx.ui.theme.fg("dim", formatSavings(total)))
   }
 
-  pi.on("session_start", (_event, ctx) => publish(ctx));
-  pi.on("session_tree", (_event, ctx) => publish(ctx));
-  pi.on("session_shutdown", (_event, ctx) => ctx.ui.setStatus("read-dedup", undefined));
+  pi.on("session_start", (_event, ctx) => {
+    publish(ctx)
+  })
+  pi.on("session_tree", (_event, ctx) => {
+    publish(ctx)
+  })
+  pi.on("session_shutdown", (_event, ctx) => {
+    ctx.ui.setStatus("read-dedup", undefined)
+  })
 
   pi.on("tool_result", (event, ctx) => {
-    if (!isReadToolResult(event) || event.isError) return;
+    if (!isReadToolResult(event) || event.isError) {
+      return
+    }
 
-    const text = textOf(event.content);
-    if (text === undefined) return;
+    const text = textOf(event.content)
+    if (text === undefined) {
+      return
+    }
 
-    const rawPath = event.input.path;
-    if (typeof rawPath !== "string") return;
+    const rawPath = event.input.path
+    if (typeof rawPath !== "string") {
+      return
+    }
 
-    const cwd = ctx.sessionManager.getCwd();
-    const path = resolve(cwd, rawPath);
-    const visible = visibleReadIds(ctx.sessionManager.buildSessionProjection().messages);
-    const partial = numberArg(event.input, "offset") !== undefined || numberArg(event.input, "limit") !== undefined;
+    const cwd = ctx.sessionManager.getCwd()
+    const path = resolve(cwd, rawPath)
+    const visible = visibleReadIds(ctx.sessionManager.buildSessionProjection().messages)
+    const partial = numberArg(event.input, "offset") !== undefined || numberArg(event.input, "limit") !== undefined
     const prior = collectPriorReads(ctx.sessionManager.getBranch(), cwd).find(
       (read) =>
-        read.toolCallId !== event.toolCallId &&
-        read.path === path &&
-        visible.has(read.toolCallId) &&
-        (read.text === text ||
+        read.toolCallId !== event.toolCallId
+        && read.path === path
+        && visible.has(read.toolCallId)
+        && (read.text === text
           // A portion of a file whose full text the model already holds.
-          (partial && text !== "" && isFullRead(read) && read.text.includes(stripContinuationFooter(text)))),
-    );
+          || (partial && text !== "" && isFullRead(read) && read.text.includes(stripContinuationFooter(text)))),
+    )
 
-    if (prior === undefined) return;
+    if (prior === undefined) {
+      return
+    }
 
-    const content = [{ type: "text" as const, text: notice(prior) }];
+    const content = [{type: "text" as const, text: notice(prior)}]
     const original = {
       role: "toolResult" as const,
       toolCallId: event.toolCallId,
@@ -178,13 +217,13 @@ export default function readDedup(pi: ExtensionAPI): void {
       content: event.content,
       isError: false,
       timestamp: 0,
-    };
-    const savings = Math.max(0, estimateTokens(original) - estimateTokens({ ...original, content }));
-    publish(ctx, savings);
+    }
+    const savings = Math.max(0, estimateTokens(original) - estimateTokens({...original, content}))
+    publish(ctx, savings)
 
     return {
       content,
-      details: { readDedup: { savedTokens: savings } },
-    };
-  });
+      details: {readDedup: {savedTokens: savings}},
+    }
+  })
 }

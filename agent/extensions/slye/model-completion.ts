@@ -1,40 +1,40 @@
-import { normalizeContext, type Context } from "@earendil-works/pi-ai";
-import type { ModelRegistry } from "@earendil-works/pi-coding-agent";
+import {normalizeContext, type Context} from "@earendil-works/pi-ai"
+import type {ModelRegistry} from "@earendil-works/pi-coding-agent"
 
-const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const
 
-type Model = NonNullable<ReturnType<ModelRegistry["find"]>>;
-type Provider = NonNullable<ReturnType<ModelRegistry["getProvider"]>>;
-type StreamSimple = Provider["streamSimple"];
-type CompletionContext = Context;
-type CompletionOptions = NonNullable<Parameters<StreamSimple>[2]>;
-type AssistantMessage = Awaited<ReturnType<ReturnType<StreamSimple>["result"]>>;
-export type ThinkingLevel = (typeof THINKING_LEVELS)[number];
+type Model = NonNullable<ReturnType<ModelRegistry["find"]>>
+type Provider = NonNullable<ReturnType<ModelRegistry["getProvider"]>>
+type StreamSimple = Provider["streamSimple"]
+type CompletionContext = Context
+type CompletionOptions = NonNullable<Parameters<StreamSimple>[2]>
+type AssistantMessage = Awaited<ReturnType<ReturnType<StreamSimple>["result"]>>
+export type ThinkingLevel = (typeof THINKING_LEVELS)[number]
 
 export type DirectCompletionOptions = {
-  signal: NonNullable<CompletionOptions["signal"]>;
-  cacheRetention: "none";
-  sessionId: NonNullable<CompletionOptions["sessionId"]>;
-};
+  signal: NonNullable<CompletionOptions["signal"]>,
+  cacheRetention: "none",
+  sessionId: NonNullable<CompletionOptions["sessionId"]>,
+}
 
 export function lowestSupportedThinkingLevel(model: Model): ThinkingLevel | undefined {
   if (!model.reasoning) {
-    return "off";
+    return "off"
   }
 
   for (const level of THINKING_LEVELS) {
-    const mappedLevel = model.thinkingLevelMap?.[level];
+    const mappedLevel = model.thinkingLevelMap?.[level]
     if (mappedLevel === null) {
-      continue;
+      continue
     }
     if ((level === "xhigh" || level === "max") && typeof mappedLevel !== "string") {
-      continue;
+      continue
     }
 
-    return level;
+    return level
   }
 
-  return undefined;
+  return undefined
 }
 
 export async function completeModel(
@@ -43,22 +43,22 @@ export async function completeModel(
   context: CompletionContext,
   options: DirectCompletionOptions,
 ): Promise<AssistantMessage> {
-  const thinkingLevel = lowestSupportedThinkingLevel(model);
+  const thinkingLevel = lowestSupportedThinkingLevel(model)
   if (thinkingLevel === undefined) {
-    throw new Error("The selected model exposes no supported thinking level.");
+    throw new Error("The selected model exposes no supported thinking level.")
   }
 
-  const provider = registry.getProvider(model.provider);
+  const provider = registry.getProvider(model.provider)
   if (provider === undefined) {
-    throw new Error("The selected model provider is unavailable.");
+    throw new Error("The selected model provider is unavailable.")
   }
 
-  const auth = await registry.getApiKeyAndHeaders(model);
+  const auth = await registry.getApiKeyAndHeaders(model)
   if (!auth.ok) {
-    throw new Error(auth.error);
+    throw new Error(auth.error)
   }
 
-  const effectiveModel = auth.baseUrl === undefined ? model : { ...model, baseUrl: auth.baseUrl };
+  const effectiveModel = auth.baseUrl === undefined ? model : {...model, baseUrl: auth.baseUrl}
   const completionOptions: CompletionOptions = {
     signal: options.signal,
     cacheRetention: options.cacheRetention,
@@ -66,11 +66,11 @@ export async function completeModel(
     apiKey: auth.apiKey,
     headers: auth.headers,
     env: auth.env,
-  };
+  }
 
-  const transcript = normalizeContext(context);
+  const transcript = normalizeContext(context)
   return provider.streamSimple(effectiveModel, transcript, {
     ...completionOptions,
-    ...(thinkingLevel === "off" ? {} : { reasoning: thinkingLevel }),
-  }).result();
+    ...(thinkingLevel === "off" ? {} : {reasoning: thinkingLevel}),
+  }).result()
 }
