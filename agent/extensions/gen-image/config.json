@@ -1,0 +1,20 @@
+{
+  "seedream": {
+    "apiUrl": "https://api.apikey.fan",
+    "apiKey": "$SEEDREAM_IMAGE_GEN_KEY",
+    "models": [
+      "seedream-5-5"
+    ]
+  },
+  "gpt-image": {
+    "apiUrl": "https://api.apikey.fan",
+    "apiKey": "$GPT_IMAGE_GEN_KEY",
+    "models": [
+      "gpt-image-2",
+      "gpt-image-2.5-sunburst",
+      "gpt-image-2.5-flare",
+      "gpt-image-2.6-sunburst",
+      "gpt-image-2.6-flare"
+    ]
+  }
+}

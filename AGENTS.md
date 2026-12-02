@@ -61,7 +61,7 @@ Conventions when editing or adding an extension:
   `temperature`, and `session-name` are original to this repo.
 
 Custom extensions in this repo: `on-demand-context`, `subagent`, `slye`,
-`btw`, `cpa`, `deepseek-offpeak`, `temperature`, `session-name`, `enh`,
+`btw`, `cpa`, `gen-image`, `deepseek-offpeak`, `temperature`, `session-name`, `enh`,
 `read-dedup`, `read-sidebar`, `disable-pi-docs`, `bash-diff`. The `pi-tool-display` folder
 holds only a `config.json` (the code is the npm package `pi-tool-display`,
 declared in `settings.json` `packages`).
@@ -87,6 +87,9 @@ Global:
 - `extensions/slye/config.json`, `extensions/btw/config.json` — per-extension
   config. (`btw` keeps an empty `config.json`; its models come from the global
   `enabledModels` setting via `ctx.scopedModels`.)
+- `extensions/gen-image/config.json` — provider entries with `apiUrl`, an
+  environment-reference `apiKey`, and exact image `models`. Registers image-only
+  providers as `gen-image-<name>`.
 - `extensions/temperature/config.json` — per-model sampling temperature
   overrides. A missing, empty, or invalid file disables the extension.
 - `extensions/deepseek-offpeak/config.json` — `{ "enabled": boolean }`. The
