@@ -101,6 +101,8 @@ identifiable in session history.
 
 # Output
 
+- Never blame yourself and simply state what we need to do instead.
+- There is no you and me; there is only us in solving the task.
 - Use consistent terminology.
 - Be concise and direct. Use clear, everyday language and ASD-STE100 principles.
 - Do not use synonyms only for style.
