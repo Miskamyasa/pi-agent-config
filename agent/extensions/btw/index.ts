@@ -142,7 +142,7 @@ function createBtwResourceLoader(ctx: ExtensionCommandContext): ResourceLoader {
 	return new DefaultResourceLoader({
 		cwd: ctx.cwd,
 		agentDir: getAgentDir(),
-		// Extensions load so provider extensions (e.g. cpa) re-register inside the
+		// Extensions load so provider extensions (e.g. AI Gateway) re-register inside the
 		// sub-session's fresh ModelRuntime. Without this, their models have no auth.
 		noPromptTemplates: true,
 		noThemes: true,

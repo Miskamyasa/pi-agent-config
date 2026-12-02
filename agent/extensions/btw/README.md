@@ -59,7 +59,7 @@ evicted). `/new`, restarts, and reloads clear the side threads.
   keeps up to 10 `BtwSession`s (`Alt+N` new, `Alt+←`/`Alt+→` switch), with
   oldest eviction.
 - **Sub-session extensions.** `noExtensions: true` is removed from the
-  sub-session's `DefaultResourceLoader`, so provider extensions (e.g. `cpa`)
+  sub-session's `DefaultResourceLoader`, so provider extensions (e.g. AI Gateway)
   re-register inside it and their models get auth.
 - **System prompt.** The sub-session's preamble is now `BTW_SYSTEM_PROMPT`
   (`systemPrompt`), not the main session's `customPrompt` with the BTW prompt

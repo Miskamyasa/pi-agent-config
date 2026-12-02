@@ -57,11 +57,11 @@ Conventions when editing or adding an extension:
   - `on-demand-context` — fork of `@quartermaster-labs/pi-on-demand-context`.
   - `slye` — fork of `wtfzambo/speak-like-you-eat`.
   - `btw` — fork of `L2ncE/pi-btw`.
-- `subagent` is based on the pi extension examples. `cpa`, `deepseek-offpeak`,
+- `subagent` is based on the pi extension examples. `ai-gateway`, `deepseek-offpeak`,
   `temperature`, and `session-name` are original to this repo.
 
 Custom extensions in this repo: `on-demand-context`, `subagent`, `slye`,
-`btw`, `cpa`, `gen-image`, `deepseek-offpeak`, `temperature`, `session-name`, `enh`,
+`btw`, `ai-gateway`, `gen-image`, `deepseek-offpeak`, `temperature`, `session-name`, `enh`,
 `read-dedup`, `read-sidebar`, `disable-pi-docs`, `bash-diff`. The `pi-tool-display` folder
 holds only a `config.json` (the code is the npm package `pi-tool-display`,
 declared in `settings.json` `packages`).
@@ -106,8 +106,8 @@ Global:
 A dynamic state file stays under `agent/`, not in the extension folder, because
 nothing hand-edits it and its path is an extension constant:
 
-- `pi-cpa.json` — `cpa` extension's fetched model cache. Kept separate from
-  `models-store.json` because `cpa/index.ts` sets a custom `STATE_PATH`.
+- `pi-cpa.json` — AI Gateway's model cache. Kept separate from
+  `models-store.json` because `ai-gateway/cache.ts` sets a custom `STATE_PATH`.
 - `deepseek-offpeak.json` — `deepseek-offpeak` extension's fetched
   Chinese-holiday cache. Same `STATE_PATH` pattern as `pi-cpa.json`.
 
@@ -126,7 +126,7 @@ Machine-local (gitignored — caches, credentials, per-project state):
 - `auth.json` — provider credentials. Never commit.
 - `trust.json` — per-project trust flags.
 - `models-store.json` — default model store.
-- `pi-cpa.json` — `cpa` model cache.
+- `pi-cpa.json` — AI Gateway model cache.
 - `deepseek-offpeak.json` — `deepseek-offpeak` holiday cache.
 - `sessions/` — session journals.
 

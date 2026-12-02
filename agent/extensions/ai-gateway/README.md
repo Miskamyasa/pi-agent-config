@@ -1,8 +1,8 @@
-# cpa
+# AI Gateway
 
-One pi provider, `cpa`, that reaches many AI providers through a custom
-OpenAI-compatible proxy. Keep several upstream accounts behind one endpoint, 
-then pick the model that fits the task.
+AI Gateway registers one pi provider, `cpa`, for models served by an
+OpenAI-compatible proxy. Keep several upstream accounts behind one endpoint,
+then select the model in pi.
 
 The extension targets
 [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) and similar
@@ -66,11 +66,11 @@ proxy id, without the `cpa/` prefix:
   cache has expired and registers the result.
 - The result is cached for 24 hours in `<agentDir>/pi-cpa.json`. This file is
   generated. Do not edit it by hand.
-- `/cpa:refresh` forces a fetch and re-registers the models.
+- `/gw:refresh` forces a fetch and re-registers the models.
 - A failed fetch at startup or on `/reload` keeps a non-empty cached catalog
   and stays silent. When the cache is empty or missing, startup shows a
   warning.
-- `/cpa:refresh` reports a failed fetch: a warning when it falls back to a
+- `/gw:refresh` reports a failed fetch: a warning when it falls back to a
   cached catalog, an error when there is no cached catalog to fall back to.
 
 ## Model metadata
@@ -85,7 +85,7 @@ extension reads them from [models.dev](https://models.dev):
 - When the provider is unknown or has no match, the extension searches the flat
   models.dev catalog by model name.
 
-The extension fetches the models.dev catalog once per process. `/cpa:refresh`
+The extension fetches the models.dev catalog once per process. `/gw:refresh`
 does not retry it. When models.dev has no usable entry, or the extension cannot
 fetch that catalog, the fallback values apply:
 
@@ -109,10 +109,10 @@ Otherwise, the model accepts text only.
 
 ## Troubleshooting
 
-- `CPA: couldn't load models` at startup — the proxy is down, `CPA_BASE_URL`
+- `AI Gateway: could not load models` at startup — the proxy is down, `CPA_BASE_URL`
   is wrong, or the proxy rejected the key. Check `GET <baseUrl>/v1/models`.
 - A model is missing from `/model` — `cpa` has no usable credentials, or the
-  catalog does not contain the id. Check `CPA_API_KEY`, run `/cpa:refresh`, and
+  catalog does not contain the id. Check `CPA_API_KEY`, run `/gw:refresh`, and
   open `/model` again.
 - A model has no price estimate — models.dev has no usable match, or the
   extension could not fetch that catalog. The zero cost is expected; the proxy
