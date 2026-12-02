@@ -4,13 +4,15 @@
   "defaultModel": "nube/deepseek-v4.1-flash",
   "defaultThinkingLevel": "high",
   "quietStartup": true,
-  "theme": "e-ink",
+  "theme": "e-ink-dark",
   "tuiMode": "fullscreen",
   "packages": [
     "npm:pi-ollama-cloud",
     "npm:pi-tool-display"
   ],
-  "defaultTools": [],
+  "defaultTools": [
+    "+codemode"
+  ],
   "hideThinkingBlock": true,
   "enabledModels": [
     "cpa/ds/deepseek-v4.1-flash",

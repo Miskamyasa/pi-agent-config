@@ -76,26 +76,28 @@ Give each agent:
 
 # Tools
 
-Use available `read`, `grep`, `find`, and `ls` tools to inspect code.
+The agent never commits, stages, or pushes; the user performs all git commit
+actions personally. Agent, never drop a database or make any destructive,
+non-reversible actions on any database, even with user approval.
+
+## File inspection
+
+You must use available `read`, `grep`, `find`, and `ls` tools to inspect files 
+and directories directly, not through codemode.
 
 Batching does not justify shell-based inspection. Read files with multiple
 `read` calls. Do not use `cat`, `sed -n`, `head`, `tail`, `nl`, or shell `grep`
 for file content or searches.
 
-Use `write` and `edit` tools for file modifications.
+Do not use codemode, Bash, or Python to wrap or replace file inspection. This 
+preserves extension behavior, including read-dedup, and keeps file results 
+identifiable in session history.
 
-Use `bash` only for:
+## Codemode
 
-- `git`,
-- `mise`, `pnpm`, `npm` scripts,
-- compilers,
-- linters,
-- `rm`,
-- `env`.
-
-The agent never commits, stages, or pushes; the user performs all git commit
-actions personally. Agent, never drop a database or make any destructive,
-non-reversible actions on any database, even with user approval.
+- Use codemode for its model APIs and for processing results from non-file-inspection tools.
+- Batching calls alone is not a reason to use codemode.
+- Do not assume nested calls preserve the behavior of direct calls.
 
 # Output
 

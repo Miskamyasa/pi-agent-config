@@ -131,7 +131,7 @@ export function savedTokens(entries: SessionEntry[]): number {
 
 export function formatSavings(tokens: number): string {
   const amount = tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1)}k`;
-  return `≈${amount} \udb80\ude36 `;
+  return `≈${amount} \udb80\uddab `;
 }
 
 export default function readDedup(pi: ExtensionAPI): void {

@@ -29,7 +29,7 @@ export interface ReadRecord {
 }
 
 /** Fraction of the terminal height covered by the sidebar. */
-const HEIGHT_FRACTION = 0.4;
+const HEIGHT_FRACTION = 0.3;
 const PANEL_WIDTH = 40;
 /** Hide the panel on terminals too narrow for content plus the panel. */
 const MIN_TERMINAL_WIDTH = 70;

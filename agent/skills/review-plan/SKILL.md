@@ -22,6 +22,8 @@ its cited sources. The reviewer does not review code style.
   - each step names at least one changed file, function, type, or
     configuration value;
   - no step is dead code or a no-op;
+  - tests follow project conventions and skill and do not introduce
+    unnecessary complexity;
   - the plan ends with a clean-up step when implementation makes
     artifacts obsolete.
 
