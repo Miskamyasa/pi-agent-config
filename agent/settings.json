@@ -4,23 +4,16 @@
   "defaultModel": "nube/deepseek-v4.1-flash",
   "defaultThinkingLevel": "high",
   "quietStartup": true,
-  "theme": "e-ink-dark",
+  "theme": "e-ink",
   "tuiMode": "fullscreen",
   "packages": [
-    "npm:pi-ollama-cloud",
     "npm:pi-tool-display"
   ],
   "defaultTools": [
     "+codemode"
   ],
   "hideThinkingBlock": true,
-  "enabledModels": [
-    "cpa/ds/deepseek-v4.1-flash",
-    "cpa/nube/deepseek-v4.1-flash",
-    "cpa/nw/deepseek-v4.1-flash",
-    "cpa/gpt-6.2-astra",
-    "cpa/gpt-6.1-sol"
-  ],
+  "enabledModels": [],
   "enableSkillCommands": false,
   "showHardwareCursor": false,
   "steeringMode": "one-at-a-time",
@@ -54,7 +47,6 @@
   "transport": "auto",
   "httpIdleTimeoutMs": 60000,
   "extensionChangelogVersions": {
-    "{\"source\":\"npm:pi-ollama-cloud\",\"scope\":\"user\"}": "0.13.1",
     "{\"source\":\"npm:pi-tool-display\",\"scope\":\"user\"}": "0.5.0"
   }
 }

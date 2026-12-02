@@ -7,11 +7,7 @@ Download pi at [https://pi.dev/](https://pi.dev/).
 
 ### NPM packages
 
-- [pi-ollama-cloud](https://github.com/fgrehm/pi-ollama-cloud) - use [Ollama Cloud](https://ollama.com/) models and fetch tools.
-- [pi-mcp-adapter](github.com/nicobailon/pi-mcp-adapter) - bridge for MCP servers and their tools.
-- [pi-powerline-footer](https://github.com/nicobailon/pi-powerline-footer) - powerline-style status footer.
 - [pi-tool-display](https://github.com/MasuRii/pi-tool-display) - styled tool output.
-- [@miskamyasa/pi-model-project-persist](https://github.com/miskamyasa/pi-model-project-persist) - remember the model choice per project.
 
 ### Custom
 

@@ -4,5 +4,5 @@
 /agent/pi-cpa.json
 /agent/deepseek-offpeak.json
 agent/trust.json
-agent/cache/pi-ollama-cloud/cache.json
 /pi-acp/
+/agent/mcp-auth.json

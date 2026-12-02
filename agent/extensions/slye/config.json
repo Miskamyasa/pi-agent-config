@@ -1,7 +1,7 @@
 {
   "enabled": false,
   "model": {
-    "provider": "ollama-cloud",
-    "id": "gemma4:31b"
+    "provider": "cpa",
+    "id": "nw/gemma-4-31b"
   }
 }
