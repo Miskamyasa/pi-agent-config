@@ -20,7 +20,7 @@ export type AgentConfig = {
   tools?: string[],
   model?: string,
   systemPrompt: string,
-  source: "user" | "project",
+  source: Exclude<AgentScope, "both">,
   filePath: string,
 }
 
@@ -29,7 +29,43 @@ export type AgentDiscoveryResult = {
   projectAgentsDir: string | null,
 }
 
-function loadAgentsFromDir(dir: string, source: "user" | "project", metadataOnly = false): AgentConfig[] {
+function readAgentFile(filePath: string): ReturnType<typeof parseFrontmatter> | undefined {
+  try {
+    return parseFrontmatter(fs.readFileSync(filePath, "utf-8"))
+  }
+  catch {
+    // An unreadable or malformed file must not break discovery for the other agents.
+    return undefined
+  }
+}
+
+function toAgentConfig(
+  {frontmatter, body}: ReturnType<typeof parseFrontmatter>,
+  filePath: string,
+  source: AgentConfig["source"],
+  metadataOnly: boolean,
+): AgentConfig | undefined {
+  const {name, description, tools: rawTools, model: rawModel} = frontmatter
+  if (typeof name !== "string" || !name || typeof description !== "string" || !description) {
+    return undefined
+  }
+
+  const tools = typeof rawTools === "string"
+    ? rawTools.split(",").map((tool) => tool.trim()).filter(Boolean)
+    : undefined
+
+  return {
+    name,
+    description,
+    tools: tools?.length ? tools : undefined,
+    model: typeof rawModel === "string" ? rawModel : undefined,
+    systemPrompt: metadataOnly ? "" : body,
+    source,
+    filePath,
+  }
+}
+
+function loadAgentsFromDir(dir: string, source: AgentConfig["source"], metadataOnly = false): AgentConfig[] {
   const agents: AgentConfig[] = []
 
   if (!fs.existsSync(dir)) {
@@ -53,55 +89,15 @@ function loadAgentsFromDir(dir: string, source: "user" | "project", metadataOnly
     }
 
     const filePath = path.join(dir, entry.name)
-    let content: string
-    try {
-      content = fs.readFileSync(filePath, "utf-8")
-    }
-    catch {
+    const parsed = readAgentFile(filePath)
+    if (!parsed) {
       continue
     }
 
-    let frontmatter: Record<string, unknown>
-    let body: string
-    try {
-      const parsed = parseFrontmatter(content)
-      frontmatter = parsed.frontmatter
-      body = parsed.body
+    const agent = toAgentConfig(parsed, filePath, source, metadataOnly)
+    if (agent) {
+      agents.push(agent)
     }
-    catch {
-      // A malformed file must not break discovery for the other agents.
-      continue
-    }
-
-    const {name, description} = frontmatter
-
-    if (typeof name !== "string" || !name || typeof description !== "string" || !description) {
-      continue
-    }
-
-    const rawTools = frontmatter.tools
-    let tools: string[] | undefined
-    if (typeof rawTools === "string") {
-      const parsedTools = rawTools
-        .split(",")
-        .map((t) => t.trim())
-        .filter(Boolean)
-      if (parsedTools.length > 0) {
-        tools = parsedTools
-      }
-    }
-
-    const rawModel = frontmatter.model
-
-    agents.push({
-      name,
-      description,
-      tools,
-      model: typeof rawModel === "string" ? rawModel : undefined,
-      systemPrompt: metadataOnly ? "" : body,
-      source,
-      filePath,
-    })
   }
 
   return agents

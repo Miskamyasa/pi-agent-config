@@ -1,9 +1,10 @@
 import {renderDiff, type Theme, type ToolRenderers} from "@earendil-works/pi-coding-agent"
 import {stripTerminalSequences, Text, truncateToWidth, type Component} from "@earendil-works/pi-tui"
 
-import type {BashDiff} from "./snapshot.ts"
+import type {BashDiff, FileDiff} from "./snapshot.ts"
 
 type ResultRenderer = NonNullable<ToolRenderers["renderResult"]>
+type DiffSection = {path: string, component: Component, edit: boolean}
 
 type ToolDisplayApi = {
   version: 1,
@@ -53,7 +54,7 @@ class BashResult implements Component {
 
   constructor(
     readonly base: Component,
-    private readonly sections: {path: string, component: Component, edit: boolean}[],
+    private readonly sections: DiffSection[],
     private readonly notices: string[],
     private readonly theme: Theme,
     private readonly padding: number,
@@ -110,6 +111,39 @@ class BashResult implements Component {
   }
 }
 
+function renderDiffSection(
+  file: FileDiff,
+  editRenderer: ResultRenderer | undefined,
+  options: Parameters<ResultRenderer>[1],
+  theme: Theme,
+  context: Parameters<ResultRenderer>[3],
+  notices: string[],
+): DiffSection {
+  if (editRenderer && !file.binary) {
+    try {
+      const component = editRenderer({content: [], details: {diff: file.diff}}, options, theme, {
+        ...context,
+        args: {path: file.path},
+        state: {},
+        lastComponent: undefined,
+        // A failed shell command can still make successful file changes.
+        isError: false,
+      })
+      return {path: file.path, edit: true, component}
+    }
+    catch {
+      const path = stripTerminalSequences(file.path).replace(/[\r\n\t]/g, " ")
+      notices.push(`pi-tool-display edit renderer failed for ${path}; using basic diff display.`)
+    }
+  }
+
+  return {
+    path: file.path,
+    edit: false,
+    component: new Text(file.binary ? file.diff : renderDiff(file.diff, {filePath: file.path}), 0, 0),
+  }
+}
+
 export function wrapBashRenderer(
   base: ToolRenderers | undefined,
   getEditRenderer: () => ResultRenderer | undefined = () => undefined,
@@ -132,40 +166,11 @@ export function wrapBashRenderer(
 
     const editRenderer = getEditRenderer()
     const notices = [...diff.notices]
-    const sections = diff.files.map((file) => {
-      if (editRenderer && !file.binary) {
-        try {
-          const editComponent = editRenderer({content: [], details: {diff: file.diff}}, options, theme, {
-            ...context,
-            args: {path: file.path},
-            state: {},
-            lastComponent: undefined,
-            // A failed shell command can still make successful file changes.
-            isError: false,
-          })
-          return {path: file.path, edit: true, component: editComponent}
-        }
-        catch {
-          const path = stripTerminalSequences(file.path).replace(/[\r\n\t]/g, " ")
-          notices.push(`pi-tool-display edit renderer failed for ${path}; using basic diff display.`)
-        }
-      }
-
-      return {
-        path: file.path,
-        edit: false,
-        component: new Text(
-          file.binary
-            ? file.diff
-            : renderDiff(file.diff, {filePath: file.path}),
-          0,
-          0,
-        ),
-      }
-    })
+    const sections = diff.files.map((file) => renderDiffSection(file, editRenderer, options, theme, context, notices))
     if (!editRenderer && diff.files.some((file) => !file.binary)) {
       notices.push("pi-tool-display edit renderer unavailable; using basic diff display.")
     }
+
     return new BashResult(
       component,
       sections,
@@ -176,5 +181,6 @@ export function wrapBashRenderer(
         : 0,
     )
   }
+
   return {...base, renderResult}
 }

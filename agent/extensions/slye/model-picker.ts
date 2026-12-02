@@ -1,4 +1,4 @@
-import type {ExtensionCommandContext, ModelRegistry, Theme} from "@earendil-works/pi-coding-agent"
+import type {ExtensionCommandContext, Theme} from "@earendil-works/pi-coding-agent"
 import {DynamicBorder} from "@earendil-works/pi-coding-agent"
 import {
   Container,
@@ -11,9 +11,8 @@ import {
   type TUI,
 } from "@earendil-works/pi-tui"
 
-import {lowestSupportedThinkingLevel, type ThinkingLevel} from "./model-completion.ts"
+import {lowestSupportedThinkingLevel, type PiModel, type ThinkingLevel} from "./model-completion.ts"
 
-type PiModel = NonNullable<ReturnType<ModelRegistry["find"]>>
 type PickerScope = "scoped" | "all"
 
 const MAX_VISIBLE_CANDIDATES = 10

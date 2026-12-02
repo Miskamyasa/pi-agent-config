@@ -1,6 +1,6 @@
 import {randomUUID} from "node:crypto"
 
-import {type RewriteRequest, serializeContext} from "./rewrite.ts"
+import {isTextBlock, type RewriteRequest, serializeContext} from "./rewrite.ts"
 
 export const REWRITE_TIMEOUT_MS = 45_000
 
@@ -57,17 +57,6 @@ export function buildRewriteContext(request: RewriteRequest): RewriteContext {
   }
 }
 
-function isTextBlock(block: unknown): block is {type: "text", text: string} {
-  return (
-    typeof block === "object"
-    && block !== null
-    && "type" in block
-    && block.type === "text"
-    && "text" in block
-    && typeof block.text === "string"
-  )
-}
-
 function getRewriteText(response: RewriteResponse): string | undefined {
   if (response.stopReason !== "stop" || !Array.isArray(response.content)) {
     return undefined
@@ -87,6 +76,44 @@ function getRewriteText(response: RewriteResponse): string | undefined {
   return textBlocks.join("\n\n")
 }
 
+function watchUserCancellation(userSignal: AbortSignal | undefined, requestController: AbortController) {
+  let removeListener: (() => void) | undefined
+  const promise = new Promise<{kind: "cancelled"}>((resolve) => {
+    if (userSignal === undefined) {
+      return
+    }
+
+    const cancel = () => {
+      resolve({kind: "cancelled"})
+      requestController.abort()
+    }
+    userSignal.addEventListener("abort", cancel, {once: true})
+    removeListener = () => {
+      userSignal.removeEventListener("abort", cancel)
+    }
+  })
+
+  return {promise, dispose: () => removeListener?.()}
+}
+
+function startRewriteTimeout(requestController: AbortController) {
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  const promise = new Promise<{kind: "timedOut"}>((resolve) => {
+    timeout = setTimeout(() => {
+      resolve({kind: "timedOut"})
+      requestController.abort()
+    }, REWRITE_TIMEOUT_MS)
+  })
+
+  const dispose = () => {
+    if (timeout !== undefined) {
+      clearTimeout(timeout)
+    }
+  }
+
+  return {promise, dispose}
+}
+
 export async function completeRewrite(
   request: RewriteRequest,
   userSignal: AbortSignal | undefined,
@@ -97,8 +124,8 @@ export async function completeRewrite(
   }
 
   const requestController = new AbortController()
-  let timeout: ReturnType<typeof setTimeout> | undefined
-  let removeUserAbortListener: (() => void) | undefined
+  let cancellation: ReturnType<typeof watchUserCancellation> | undefined
+  let timeout: ReturnType<typeof startRewriteTimeout> | undefined
 
   try {
     const completion = complete(buildRewriteContext(request), {
@@ -110,29 +137,10 @@ export async function completeRewrite(
       () => ({kind: "failed" as const}),
     )
 
-    const userCancellation = new Promise<{kind: "cancelled"}>((resolve) => {
-      if (userSignal === undefined) {
-        return
-      }
+    cancellation = watchUserCancellation(userSignal, requestController)
+    timeout = startRewriteTimeout(requestController)
 
-      const cancel = () => {
-        resolve({kind: "cancelled"})
-        requestController.abort()
-      }
-      userSignal.addEventListener("abort", cancel, {once: true})
-      removeUserAbortListener = () => {
-        userSignal.removeEventListener("abort", cancel)
-      }
-    })
-
-    const timeoutFailure = new Promise<{kind: "timedOut"}>((resolve) => {
-      timeout = setTimeout(() => {
-        resolve({kind: "timedOut"})
-        requestController.abort()
-      }, REWRITE_TIMEOUT_MS)
-    })
-
-    const result = await Promise.race([completion, userCancellation, timeoutFailure])
+    const result = await Promise.race([completion, cancellation.promise, timeout.promise])
     if (result.kind === "cancelled") {
       return result
     }
@@ -147,9 +155,7 @@ export async function completeRewrite(
     return {kind: "failed"}
   }
   finally {
-    if (timeout !== undefined) {
-      clearTimeout(timeout)
-    }
-    removeUserAbortListener?.()
+    timeout?.dispose()
+    cancellation?.dispose()
   }
 }

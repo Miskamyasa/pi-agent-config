@@ -1,6 +1,6 @@
 import {execFile} from "node:child_process"
 import {constants} from "node:fs"
-import {lstat, open, realpath} from "node:fs/promises"
+import {type FileHandle, lstat, open, realpath} from "node:fs/promises"
 import {isAbsolute, relative, resolve} from "node:path"
 import {promisify} from "node:util"
 
@@ -65,17 +65,38 @@ function isInside(root: string, path: string): boolean {
   return name !== ".." && !name.startsWith("../") && !isAbsolute(name)
 }
 
+function collectCandidateNames(listed: string, previous?: Snapshot): Set<string> {
+  const names = new Set(listed.split("\0").filter(Boolean))
+  // Still compare a file if the command removes it from Git or adds it to an ignore rule.
+  for (const name of previous?.files.keys() ?? []) {
+    names.add(name)
+  }
+
+  return names
+}
+
+async function readBoundedFile(handle: FileHandle, maxBytes: number): Promise<Buffer | undefined> {
+  // Read one extra byte to detect files that grow after lstat without an unbounded buffer.
+  const data = Buffer.alloc(maxBytes + 1)
+  let length = 0
+  while (length < data.length) {
+    const read = await handle.read(data, length, data.length - length, null)
+    if (read.bytesRead === 0) {
+      break
+    }
+    length += read.bytesRead
+  }
+
+  return length === data.length ? undefined : Buffer.from(data.subarray(0, length))
+}
+
 export async function takeSnapshot(
   root: string,
   signal?: AbortSignal,
   previous?: Snapshot,
 ): Promise<Snapshot> {
   const listed = await git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], signal)
-  const names = new Set(listed.split("\0").filter(Boolean))
-  // Still compare a file if the command removes it from Git or adds it to an ignore rule.
-  for (const name of previous?.files.keys() ?? []) {
-    names.add(name)
-  }
+  const names = collectCandidateNames(listed, previous)
   const snapshot: Snapshot = {root, files: new Map(), skipped: new Set(previous?.skipped)}
   let bytes = 0
   const canonicalRoot = await realpath(root)
@@ -97,25 +118,17 @@ export async function takeSnapshot(
         snapshot.skipped.add(name)
         continue
       }
+
       const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW)
       try {
-        // Bound reads even if a file grows after lstat. Never keep an unbounded read buffer.
-        const data = Buffer.alloc(Math.min(stat.size, MAX_FILE_BYTES, MAX_SNAPSHOT_BYTES - bytes) + 1)
-        let length = 0
-        while (length < data.length) {
-          const read = await handle.read(data, length, data.length - length, null)
-          if (read.bytesRead === 0) {
-            break
-          }
-          length += read.bytesRead
-        }
-        if (length === data.length) {
+        const content = await readBoundedFile(handle, Math.min(stat.size, MAX_FILE_BYTES, MAX_SNAPSHOT_BYTES - bytes))
+        if (content === undefined) {
           snapshot.skipped.add(name)
           continue
         }
-        const content = Buffer.from(data.subarray(0, length))
+
         snapshot.files.set(name, content)
-        bytes += length
+        bytes += content.length
       }
       finally {
         await handle.close()
@@ -128,6 +141,7 @@ export async function takeSnapshot(
       snapshot.skipped.add(name)
     }
   }
+
   return snapshot
 }
 

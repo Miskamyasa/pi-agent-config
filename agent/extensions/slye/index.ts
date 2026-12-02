@@ -9,7 +9,6 @@ import {join} from "node:path"
 
 import {
   CONFIG_DIR_NAME,
-  type AgentEndEvent,
   type ExtensionAPI,
   type ExtensionCommandContext,
   type ExtensionContext,
@@ -20,20 +19,21 @@ import {
 } from "@earendil-works/pi-coding-agent"
 import {Box, Markdown, Text} from "@earendil-works/pi-tui"
 
+import type {ModelRef} from "../shared/config.ts"
+
 import {
   GLOBAL_CONFIG_FILENAME,
   PROJECT_CONFIG_FILENAME,
   type EffectiveConfig,
   loadEffectiveConfig,
-  type ModelReference,
   readConfig,
   type SlyeConfig,
   writeConfigAtomically,
 } from "./config"
-import {completeModel, lowestSupportedThinkingLevel, type ThinkingLevel} from "./model-completion"
+import {completeModel, lowestSupportedThinkingLevel, type PiModel, type ThinkingLevel} from "./model-completion"
 import {formatModelCandidate, pickModel, selectModelCandidates} from "./model-picker"
 import {completeRewrite, type RewriteOutcome} from "./model-rewrite"
-import {prepareRewriteRequest} from "./rewrite"
+import {type AgentMessage, prepareRewriteRequest} from "./rewrite"
 
 const USAGE = "Usage: /slye model|on|off"
 const MODEL_SCOPE_ALL = "All projects"
@@ -46,9 +46,7 @@ type SlyePaths = {
   project: string,
 }
 
-type PiModel = NonNullable<ReturnType<ExtensionContext["modelRegistry"]["find"]>>
 type UsableModel = {model: PiModel, thinkingLevel: ThinkingLevel}
-type AgentMessage = AgentEndEvent["messages"][number]
 type RewriteEntryData = {display: string}
 
 function getConfigPaths(ctx: ExtensionContext): SlyePaths {
@@ -63,7 +61,7 @@ async function loadConfig(ctx: ExtensionContext): Promise<EffectiveConfig> {
   return loadEffectiveConfig(paths.global, paths.project, ctx.isProjectTrusted())
 }
 
-function resolveUsableModel(ctx: ExtensionContext, reference: ModelReference): UsableModel | undefined {
+function resolveUsableModel(ctx: ExtensionContext, reference: ModelRef): UsableModel | undefined {
   const model = ctx.modelRegistry.find(reference.provider, reference.id)
   if (model === undefined) {
     return undefined
@@ -83,7 +81,7 @@ function resolveUsableModel(ctx: ExtensionContext, reference: ModelReference): U
 async function saveEnabledConfig(
   ctx: ExtensionCommandContext,
   path: string,
-  model: ModelReference,
+  model: ModelRef,
   scope: string,
   thinkingLevel: ThinkingLevel,
 ): Promise<void> {

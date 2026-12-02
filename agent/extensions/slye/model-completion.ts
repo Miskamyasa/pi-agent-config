@@ -3,7 +3,7 @@ import type {ModelRegistry} from "@earendil-works/pi-coding-agent"
 
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const
 
-type Model = NonNullable<ReturnType<ModelRegistry["find"]>>
+export type PiModel = NonNullable<ReturnType<ModelRegistry["find"]>>
 type Provider = NonNullable<ReturnType<ModelRegistry["getProvider"]>>
 type StreamSimple = Provider["streamSimple"]
 type CompletionContext = Context
@@ -17,7 +17,7 @@ export type DirectCompletionOptions = {
   sessionId: NonNullable<CompletionOptions["sessionId"]>,
 }
 
-export function lowestSupportedThinkingLevel(model: Model): ThinkingLevel | undefined {
+export function lowestSupportedThinkingLevel(model: PiModel): ThinkingLevel | undefined {
   if (!model.reasoning) {
     return "off"
   }
@@ -39,7 +39,7 @@ export function lowestSupportedThinkingLevel(model: Model): ThinkingLevel | unde
 
 export async function completeModel(
   registry: ModelRegistry,
-  model: Model,
+  model: PiModel,
   context: CompletionContext,
   options: DirectCompletionOptions,
 ): Promise<AssistantMessage> {

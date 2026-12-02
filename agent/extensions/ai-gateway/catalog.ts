@@ -7,6 +7,27 @@ const PROVIDER_ID = "cpa"
 const CATALOG_TTL_MS = 24 * 60 * 60 * 1000
 const DEFAULT_BASE_URL = "http://localhost:8317"
 
+async function fetchModelEntries(baseUrl: string, ctx: ExtensionContext): Promise<{id: string}[]> {
+  const apiKey = await ctx.modelRegistry.getApiKeyForProvider(PROVIDER_ID)
+  const headers: Record<string, string> = {}
+  if (apiKey) {
+    headers.Authorization = `Bearer ${apiKey}`
+  }
+
+  const res = await fetch(`${baseUrl}/v1/models`, {headers})
+  if (!res.ok) {
+    throw new Error(`/v1/models returned HTTP ${res.status}`)
+  }
+
+  const body = (await res.json()) as {data?: {id: string}[]}
+  const entries = body.data ?? []
+  if (!entries.length) {
+    throw new Error("/v1/models returned empty list")
+  }
+
+  return entries
+}
+
 export function createCatalog() {
   const envUrl = typeof process !== "undefined" ? process.env.CPA_BASE_URL : undefined
   // An empty CPA_BASE_URL means "not set", so the fallback covers it too.
@@ -27,22 +48,9 @@ export function createCatalog() {
   }
 
   async function fetchModels(ctx: ExtensionContext): Promise<ProviderModelConfig[]> {
-    const apiKey = await ctx.modelRegistry.getApiKeyForProvider(PROVIDER_ID)
-    const headers: Record<string, string> = {}
-    if (apiKey) {
-      headers.Authorization = `Bearer ${apiKey}`
-    }
-    const res = await fetch(`${baseUrl}/v1/models`, {headers})
-    if (!res.ok) {
-      throw new Error(`/v1/models returned HTTP ${res.status}`)
-    }
-    const body = (await res.json()) as {data?: {id: string}[]}
-    const entries = body.data ?? []
-    if (!entries.length) {
-      throw new Error("/v1/models returned empty list")
-    }
-
+    const entries = await fetchModelEntries(baseUrl, ctx)
     const metadata = await loadModelMetadata()
+
     const models = entries.map((model) => buildModel(model.id, metadata))
     state = {modelsFetchedAt: Date.now(), modelsExpireAt: Date.now() + CATALOG_TTL_MS, models}
     await cache.write(state)
@@ -86,6 +94,7 @@ export function createCatalog() {
     refreshInFlight = refreshModels(pi, ctx).finally(() => {
       refreshInFlight = null
     })
+
     return refreshInFlight
   }
 

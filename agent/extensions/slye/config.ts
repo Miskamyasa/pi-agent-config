@@ -2,22 +2,19 @@ import {randomUUID} from "node:crypto"
 import {mkdir, readFile, rename, rm, writeFile} from "node:fs/promises"
 import {dirname} from "node:path"
 
+import type {ModelRef} from "../shared/config.ts"
+
 export const GLOBAL_CONFIG_FILENAME = "config.json"
 export const PROJECT_CONFIG_FILENAME = "slye.json"
-
-export type ModelReference = {
-  provider: string,
-  id: string,
-}
 
 export type SlyeConfig =
   | {
     enabled: false,
-    model?: ModelReference,
+    model?: ModelRef,
   }
   | {
     enabled: true,
-    model: ModelReference,
+    model: ModelRef,
   }
 
 export type ConfigReadResult =
@@ -34,7 +31,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-function parseModelReference(value: unknown): ModelReference | undefined {
+function parseModelReference(value: unknown): ModelRef | undefined {
   if (!isPlainObject(value)) {
     return undefined
   }

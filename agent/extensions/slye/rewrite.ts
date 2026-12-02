@@ -18,10 +18,10 @@ export type PreparedRewriteRequest = {
   request: RewriteRequest,
 }
 
-type AgentMessage = AgentEndEvent["messages"][number]
+export type AgentMessage = AgentEndEvent["messages"][number]
 type AssistantMessage = Extract<AgentMessage, {role: "assistant"}>
 
-function isTextBlock(block: unknown): block is {type: "text", text: string} {
+export function isTextBlock(block: unknown): block is {type: "text", text: string} {
   return (
     typeof block === "object"
     && block !== null
