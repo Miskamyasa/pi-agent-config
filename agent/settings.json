@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.7.0",
+  "lastChangelogVersion": "1.8.0",
   "defaultProvider": "cpa",
   "defaultModel": "nube/deepseek-v4.1-flash",
   "defaultThinkingLevel": "high",
@@ -47,17 +47,5 @@
   "httpIdleTimeoutMs": 60000,
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-tool-display\",\"scope\":\"user\"}": "0.5.0"
-  },
-  "enabledModels": [
-    "cpa/ds/deepseek-v4.1-flash",
-    "cpa/gpt-6.1-terra",
-    "cpa/gpt-6.2-astra",
-    "cpa/gpt-6.2-sol",
-    "cpa/nube/deepseek-v4.1-flash",
-    "cpa/nube/glm-5.3-flash",
-    "cpa/nw/deepseek-v4.1-flash",
-    "cpa/nw/glm-5.3-flash",
-    "cpa/nw/mimo-v2.6-pro",
-    "cpa/ollama/deepseek-v4.1-flash"
-  ]
+  }
 }

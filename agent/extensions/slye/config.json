@@ -2,6 +2,6 @@
   "enabled": false,
   "model": {
     "provider": "cpa",
-    "id": "nw/gemma-4-31b"
+    "id": "ollama/gemma-4-31b"
   }
 }

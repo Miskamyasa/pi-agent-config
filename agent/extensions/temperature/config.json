@@ -1,5 +1,6 @@
 {
   "*": 0.1,
+  "nube/kimi-k3.1-pro": 1,
   "anthropic/claude-opus-5": null,
   "anthropic/claude-opus-5-5": null,
   "anthropic/claude-sonnet-5-5": null,
