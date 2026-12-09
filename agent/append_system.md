@@ -2,8 +2,9 @@
 
 Before any work, restate the requested result and constraints.
 
-- On session start, use scout findings as a high-level repository map, and then 
-  always read the files it found related to the task.
+- On session start, first, read all files user referenced.
+- Use scout findings as a high-level repository map, and then always read the 
+  files it found related to the task.
 - Keep research within the requested scope.
 - Return a discovery report of at most 30 lines.
 - Do not include implementation steps.

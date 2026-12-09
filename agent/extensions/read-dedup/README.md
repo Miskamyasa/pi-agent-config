@@ -5,7 +5,9 @@ Stops pi from paying tokens twice for the same file content.
 The extension replaces the result of a repeated `read` with a short notice
 when the requested content is already in the model context: the file has not
 changed since an earlier read in the same conversation, or the call reads a
-portion of a file that an earlier read already returned in full.
+portion of a file that an earlier read already returned in full. It also
+recognizes context files loaded by `on-demand-context` when their injected
+messages contain structured file snapshots.
 
 ## How it works
 
@@ -26,6 +28,15 @@ portion of a file that an earlier read already returned in full.
 4. A third read of the same file matches the original read again, so it does
    not restore a second copy.
 
+If no earlier read matches, the extension checks visible `on-demand-context`
+messages. The same path and text must match a stored file snapshot, and that
+snapshot's text must still be in the message content. Partial reads can match
+text contained in a snapshot. A match returns a notice that the file was
+already loaded as context, with the same token-savings accounting.
+
+Context messages saved before snapshot support do not count. Files loaded in
+pi's startup system context do not count either.
+
 ## When it returns the real content
 
 - The file changed in the requested range.
@@ -33,7 +44,8 @@ portion of a file that an earlier read already returned in full.
   past the tool's own truncation point. Two partial reads of different
   ranges also both stay: a read of lines 100-200 and then a read of lines
   120-180 are not deduplicated against each other.
-- The earlier result left the model context, for example after compaction.
+- The earlier result or injected context message left the model context, for
+  example after compaction.
 - The result is an image or has more than one content block.
 - The earlier read failed.
 

@@ -17,7 +17,10 @@ import {
   type ExtensionAPI,
   type ExtensionContext,
   type SessionEntry,
+  type SessionProjection,
 } from "@earendil-works/pi-coding-agent"
+
+import type {ContextDetails, ContextFileSnapshot} from "../shared/on-demand-context.ts"
 
 /** Marks a result this extension replaced. */
 const NOTICE_PREFIX = "[read-dedup]"
@@ -107,6 +110,46 @@ export function collectPriorReads(entries: SessionEntry[], cwd: string): PriorRe
   return reads
 }
 
+/** Only snapshots whose text remains in the projected context can cover a read. */
+export function collectContextSnapshots(
+  projection: Pick<SessionProjection, "messages">,
+  cwd: string,
+): ContextFileSnapshot[] {
+  const snapshots: ContextFileSnapshot[] = []
+  for (const message of projection.messages) {
+    if (message.role !== "custom" || message.customType !== "on-demand-context") {
+      continue
+    }
+    const details = message.details as Partial<ContextDetails> | undefined
+    if (!Array.isArray(details?.snapshots)) {
+      continue
+    }
+    const text = typeof message.content === "string" ? message.content : textOf(message.content)
+    if (text === undefined) {
+      continue
+    }
+    for (const snapshot of details.snapshots as unknown[]) {
+      if (
+        snapshot !== null
+        && typeof snapshot === "object"
+        && "path" in snapshot
+        && typeof snapshot.path === "string"
+        && "content" in snapshot
+        && typeof snapshot.content === "string"
+        && snapshot.content !== ""
+        && text.includes(snapshot.content)
+      ) {
+        snapshots.push({path: resolve(cwd, snapshot.path), content: snapshot.content})
+      }
+    }
+  }
+  return snapshots
+}
+
+export function coversText(earlier: string, text: string, partial: boolean): boolean {
+  return earlier === text || (partial && text !== "" && earlier.includes(stripContinuationFooter(text)))
+}
+
 /** Tool call IDs that the next model request still sees. */
 export function visibleReadIds(messages: readonly {role: string, toolCallId?: string}[]): Set<string> {
   const ids = new Set<string>()
@@ -193,23 +236,33 @@ export default function readDedup(pi: ExtensionAPI): void {
 
     const cwd = ctx.sessionManager.getCwd()
     const path = resolve(cwd, rawPath)
-    const visible = visibleReadIds(ctx.sessionManager.buildSessionProjection().messages)
+    const projection = ctx.sessionManager.buildSessionProjection()
+    const visible = visibleReadIds(projection.messages)
     const partial = numberArg(event.input, "offset") !== undefined || numberArg(event.input, "limit") !== undefined
     const prior = collectPriorReads(ctx.sessionManager.getBranch(), cwd).find(
       (read) =>
         read.toolCallId !== event.toolCallId
         && read.path === path
         && visible.has(read.toolCallId)
-        && (read.text === text
-          // A portion of a file whose full text the model already holds.
-          || (partial && text !== "" && isFullRead(read) && read.text.includes(stripContinuationFooter(text)))),
+        && coversText(read.text, text, partial && isFullRead(read)),
     )
+    const context = prior === undefined
+      ? collectContextSnapshots(projection, cwd).find(
+        (snapshot) => snapshot.path === path && coversText(snapshot.content, text, partial),
+      )
+      : undefined
 
-    if (prior === undefined) {
+    if (prior === undefined && context === undefined) {
       return
     }
 
-    const content = [{type: "text" as const, text: notice(prior)}]
+    const content = [{
+      type: "text" as const,
+      text: prior !== undefined
+        ? notice(prior)
+        : `${NOTICE_PREFIX} ${path} was already loaded as context by on-demand-context. `
+          + "That content is still in your context, so this result was not repeated.",
+    }]
     const original = {
       role: "toolResult" as const,
       toolCallId: event.toolCallId,

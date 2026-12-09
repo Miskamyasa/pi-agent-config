@@ -57,6 +57,11 @@ Limits: the extension cuts each file at 64 KB. It skips empty files.
   `read` tool, the file text is already in the conversation. The extension
   marks it as seen and does not inject it. Only `read` counts. `edit` and
   `write` results show diffs, so the extension still injects after them.
+- **Support later read deduplication.** New context messages store per-file
+  paths and the exact injected text in metadata. `read-dedup` uses these
+  snapshots to avoid repeating content that is still in context. The metadata
+  does not add a second copy to the model context. Older messages keep working,
+  but they do not provide snapshots for `read-dedup`.
 - **Config file location.** Upstream keeps its config at
   `~/.pi/agent/on-demand-context.json`. This fork keeps it at
   `<agentDir>/extensions/on-demand-context/config.json`, next to the code.

@@ -27,6 +27,8 @@ import type {
 import {CONFIG_DIR_NAME, getAgentDir} from "@earendil-works/pi-coding-agent"
 import {Text, type AutocompleteItem, type Component, type TuiMouseEvent} from "@earendil-works/pi-tui"
 
+import type {ContextDetails, ContextFileSnapshot} from "../shared/on-demand-context.ts"
+
 const CONTEXT_FILENAMES = ["CLAUDE.md", "AGENTS.md"]
 
 // `path` arg points at a FILE (context loads from its dirname) vs a DIRECTORY.
@@ -39,18 +41,10 @@ const MAX_FILE_BYTES = 64 * 1024
 const GLOBAL_CONFIG_FILE = "config.json"
 const PROJECT_CONFIG_FILE = "on-demand-context.json"
 
-type ContextFile = {
-  path: string,
-  content: string,
-}
+type ContextFile = ContextFileSnapshot
 
 type DirState = {
   files: ContextFile[],
-}
-
-/** `details` payload on the injected custom message — consumed by the TUI renderer. */
-type ContextDetails = {
-  files: string[],
 }
 
 type State = {
@@ -522,7 +516,8 @@ export default function onDemandContext(pi: ExtensionAPI) {
           customType: "on-demand-context",
           content: [{type: "text", text: buildContextBlock(fresh)}],
           display: true,
-          details: {files: fresh.map((f) => f.path)},
+          // LOCAL PATCH: retain the exact injected text for read-dedup comparisons.
+          details: {files: fresh.map((f) => f.path), snapshots: fresh} satisfies ContextDetails,
         },
         {deliverAs: "steer"},
       )
