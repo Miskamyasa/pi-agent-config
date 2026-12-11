@@ -6,3 +6,4 @@
 agent/trust.json
 /pi-acp/
 /agent/mcp-auth.json
+agent/cache/jiti/

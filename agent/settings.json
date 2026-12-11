@@ -1,7 +1,7 @@
 {
-  "lastChangelogVersion": "1.8.0",
+  "lastChangelogVersion": "1.9.0",
   "defaultProvider": "cpa",
-  "defaultModel": "nube/deepseek-v4.1-flash",
+  "defaultModel": "gpt-6.1-sol",
   "defaultThinkingLevel": "high",
   "quietStartup": true,
   "theme": "e-ink",

@@ -2,9 +2,9 @@
 
 Before any work, restate the requested result and constraints.
 
-- On session start, first, read all files user referenced.
-- Use scout findings as a high-level repository map, and then always read the 
-  files it found related to the task.
+- On session start, first read all files the user referenced.
+- Next, use scout findings as a high-level repository map, and then always read 
+  the files it found related to the task before the next action.
 - Keep research within the requested scope.
 - Return a discovery report of at most 30 lines.
 - Do not include implementation steps.
@@ -102,7 +102,8 @@ Use `bash` only for:
 - compilers,
 - linters,
 - `rm`,
-- `env`.
+- `mv`
+- `env`, except the cases where user directly asks for.
 
 ## Codemode
 

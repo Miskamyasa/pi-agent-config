@@ -3,7 +3,7 @@ import {randomUUID} from "node:crypto"
 import type {ExtensionAPI, ExtensionContext} from "@earendil-works/pi-coding-agent"
 
 export default function pimReady(pi: ExtensionAPI) {
-  const enabled = process.env.PIM_WEZTERM_READY ?? (process.env.WEZTERM_PANE ? "1" : "0")
+  const enabled = process.env.AGENT_WEZTERM_READY ?? (process.env.WEZTERM_PANE ? "1" : "0")
   if (enabled !== "1" || !process.stdout.isTTY) {
     return
   }

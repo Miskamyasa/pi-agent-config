@@ -7,7 +7,8 @@
  * tokens. This also holds for a partial read of a file whose full text an
  * earlier read already placed in the context. A changed file, a range not
  * covered by an earlier full read, or an earlier result that left the context
- * (compaction) returns the real content.
+ * (compaction) returns the real content. Context files already loaded by pi
+ * or on-demand-context can also cover a read while their text stays in context.
  */
 import {resolve} from "node:path"
 
@@ -201,6 +202,8 @@ export function formatSavings(tokens: number): string {
 }
 
 export default function readDedup(pi: ExtensionAPI): void {
+  let systemContextFiles: ContextFileSnapshot[] = []
+
   function publish(ctx: ExtensionContext, additionalTokens = 0): void {
     if (!ctx.hasUI) {
       return
@@ -210,7 +213,14 @@ export default function readDedup(pi: ExtensionAPI): void {
   }
 
   pi.on("session_start", (_event, ctx) => {
+    systemContextFiles = []
     publish(ctx)
+  })
+  pi.on("before_agent_start", (event) => {
+    systemContextFiles = event.systemPromptOptions.contextFiles.map((file) => ({
+      path: resolve(event.systemPromptOptions.cwd, file.path),
+      content: file.content,
+    }))
   })
   pi.on("session_tree", (_event, ctx) => {
     publish(ctx)
@@ -252,15 +262,25 @@ export default function readDedup(pi: ExtensionAPI): void {
       )
       : undefined
 
-    if (prior === undefined && context === undefined) {
+    const systemContext = prior === undefined && context === undefined
+      ? systemContextFiles.find(
+        (snapshot) => snapshot.path === path
+          && snapshot.content !== ""
+          && coversText(snapshot.content, text, partial)
+          && ctx.getSystemPrompt().includes(snapshot.content),
+      )
+      : undefined
+
+    if (prior === undefined && context === undefined && systemContext === undefined) {
       return
     }
 
+    const source = context !== undefined ? "by on-demand-context" : "in pi's system prompt"
     const content = [{
       type: "text" as const,
       text: prior !== undefined
         ? notice(prior)
-        : `${NOTICE_PREFIX} ${path} was already loaded as context by on-demand-context. `
+        : `${NOTICE_PREFIX} ${path} was already loaded as context ${source}. `
           + "That content is still in your context, so this result was not repeated.",
     }]
     const original = {

@@ -6,8 +6,9 @@ The extension replaces the result of a repeated `read` with a short notice
 when the requested content is already in the model context: the file has not
 changed since an earlier read in the same conversation, or the call reads a
 portion of a file that an earlier read already returned in full. It also
-recognizes context files loaded by `on-demand-context` when their injected
-messages contain structured file snapshots.
+recognizes context files loaded in pi's system prompt and files loaded by
+`on-demand-context` when their injected messages contain structured file
+snapshots.
 
 ## How it works
 
@@ -34,8 +35,11 @@ snapshot's text must still be in the message content. Partial reads can match
 text contained in a snapshot. A match returns a notice that the file was
 already loaded as context, with the same token-savings accounting.
 
-Context messages saved before snapshot support do not count. Files loaded in
-pi's startup system context do not count either.
+Context messages saved before snapshot support do not count.
+
+Files pi loaded at startup also count when the resolved path and text match
+and the loaded text remains in pi's current system prompt. Request-only prompt
+changes from other extensions are not visible to this check.
 
 ## When it returns the real content
 
