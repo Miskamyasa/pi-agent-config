@@ -1,6 +1,7 @@
 ---
 name: plan
-description: Discovers and plans an implementation safely in two stages - an approved discovery report, then a dependency-ordered implementation plan validated by the reviewer agent. Use when a non-trivial task needs a reviewed plan.
+description: >- 
+  Discovers and plans an implementation safely in two stages: an approved discovery report, followed by a dependency-ordered implementation plan validated by the reviewer agent. Use this skill when the user requires a planning phase or a non-trivial task needs a reviewed plan.
 ---
 
 # Plan

@@ -1,6 +1,7 @@
 ---
 name: review-plan
-description: Sends a draft implementation plan to the reviewer agent for validation before the plan is presented as final. Use when a draft plan exists after user-approved discovery and the planning stage requires independent review.
+description: >- 
+  Sends a draft implementation plan to the reviewer agent for validation before presenting it as final. Use this when a draft plan exists after user-approved discovery and the planning stage requires an independent review. Skip it if the user explicitly asked to skip the plan review.
 ---
 
 # Review Plan
