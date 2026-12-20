@@ -84,9 +84,11 @@ Global:
 - `extensions/on-demand-context/config.json` — `workingDirOnly`,
   `hideContents`. Currently `workingDirOnly: false`, so context files load from
   outside the launch dir.
-- `extensions/slye/config.json`, `extensions/btw/config.json` — per-extension
-  config. (`btw` keeps an empty `config.json`; its models come from the global
-  `enabledModels` setting via `ctx.scopedModels`.)
+- `extensions/slye/config.json` — per-extension config.
+- `extensions/btw/config.json` — `{ "models": ["provider/model"] }`. The ordered
+  list is used only when `ctx.scopedModels` is empty. Unknown models and models
+  without configured credentials are skipped. If no usable choices remain, the
+  side agent follows the main session model.
 - `extensions/gen-image/config.json` — provider entries with `apiUrl`, an
   environment-reference `apiKey`, and exact image `models`. Registers image-only
   providers as `gen-image-<name>`.
