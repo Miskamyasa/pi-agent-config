@@ -1,1 +1,8 @@
-{}
+{
+  "models": [
+    "cpa/gpt-6.3-astra",
+    "cpa/gpt-6.1-sol",
+    "cpa/nw/deepseek-flash",
+    "cpa/ds/deepseek-flash"
+  ]
+}

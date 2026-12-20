@@ -38,6 +38,9 @@ import {
   visibleWidth,
 } from "@earendil-works/pi-tui"
 
+import {parseModelRef, readExtensionJson} from "../shared/config.ts"
+import {resolveModel} from "../shared/model.ts"
+
 /**
  * pi-btw-cc — Claude Code-style /btw side questions.
  *
@@ -72,20 +75,34 @@ type BtwModelEntry = {
   thinkingLevel?: ScopedModel["thinkingLevel"],
 }
 
-/** The scoped model that answers on this session, or null to follow the main session. */
+/** The selected model for this session, or null to follow the main session. */
 function selectedBtwModel(session: BtwSession, models: readonly BtwModelEntry[]): BtwModelEntry | null {
   if (models.length === 0) {
     return null
   }
-  // The scoped list may have fewer models now than when the index was set.
+  // The model list may have fewer entries now than when the index was set.
   return models[Math.min(session.modelIndex, models.length - 1)]
 }
 
-/** The Tab key cycles through these: the session's scoped models that have credentials. */
+/** Scoped models take priority over configured fallback models, even without credentials. */
 function btwModelChoices(ctx: ExtensionCommandContext): BtwModelEntry[] {
-  return ctx.scopedModels
-    .filter((scoped) => ctx.modelRegistry.hasConfiguredAuth(scoped.model))
-    .map((scoped) => ({model: scoped.model, thinkingLevel: scoped.thinkingLevel}))
+  if (ctx.scopedModels.length > 0) {
+    return ctx.scopedModels
+      .filter((scoped) => ctx.modelRegistry.hasConfiguredAuth(scoped.model))
+      .map((scoped) => ({model: scoped.model, thinkingLevel: scoped.thinkingLevel}))
+  }
+  const config = readExtensionJson("btw")
+  if (typeof config !== "object" || config === null || !("models" in config) || !Array.isArray(config.models)) {
+    return []
+  }
+  return config.models.flatMap((value: unknown) => {
+    const ref = parseModelRef(value)
+    if (!ref) {
+      return []
+    }
+    const result = resolveModel(ctx.modelRegistry, ref)
+    return "model" in result ? [{model: result.model}] : []
+  })
 }
 
 function errorMessage(error: unknown): string {
@@ -112,7 +129,7 @@ type BtwSession = {
   // Points at the currently displayed exchange; after every ask it is the newest one.
   viewIndex: number,
   active: BtwActive | null,
-  // Index into the scoped model list; ignored while the list is empty.
+  // Index into the model choice list; ignored while the list is empty.
   modelIndex: number,
 }
 
@@ -446,7 +463,7 @@ export default function btw(pi: ExtensionAPI) {
   const sessions: BtwSession[] = [createBtwSession()]
   let sessionIndex = 0
   let overlayRuntime: OverlayRuntime | null = null
-  // Last computed scoped-model list; the overlay header reads the selected entry from it.
+  // Last computed model list; the overlay header reads the selected entry from it.
   let lastModels: BtwModelEntry[] = []
 
   function currentSession(): BtwSession {
@@ -591,7 +608,6 @@ export default function btw(pi: ExtensionAPI) {
       setStatus("Still answering — press Esc to abort first.")
       return
     }
-    // Recompute the credential-filtered view of the session's scoped-model snapshot.
     const models = btwModelChoices(ctx)
     lastModels = models
     const agent = await ensureBtwSession(session, ctx, models)
@@ -606,7 +622,7 @@ export default function btw(pi: ExtensionAPI) {
       session.subscribed = true
     }
 
-    // A scoped model is never re-synced to the main session's; unscoped follows it.
+    // Follow the main session only when no model choices are usable.
     try {
       const target = selectedBtwModel(session, models)?.model ?? ctx.model
       const current = agent.model
@@ -667,18 +683,17 @@ export default function btw(pi: ExtensionAPI) {
     }
   }
 
-  /** Advance to the next scoped model; it answers the following questions. */
+  /** Advance to the next model choice; it answers the following questions. */
   function cycleModel(ctx: ExtensionCommandContext): void {
     const session = currentSession()
     if (session.active) {
       setStatus("Still answering — press Esc to abort first.")
       return
     }
-    // Recompute the credential-filtered view of the session's scoped-model snapshot.
     const models = btwModelChoices(ctx)
     lastModels = models
     if (models.length === 0) {
-      setStatus("No scoped models with credentials — following the main session model.")
+      setStatus("No model choices with credentials — following the main session model.")
       refreshOverlay()
       return
     }
@@ -747,7 +762,7 @@ export default function btw(pi: ExtensionAPI) {
   }
 
   function ensureOverlay(ctx: ExtensionCommandContext): void {
-    // Refresh on open and refocus so the header shows a scoped model before the first ask.
+    // Refresh on open and refocus so the header shows a model choice before the first ask.
     lastModels = btwModelChoices(ctx)
     if (overlayRuntime?.handle) {
       overlayRuntime.handle.focus()

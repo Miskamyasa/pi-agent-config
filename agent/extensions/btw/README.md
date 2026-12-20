@@ -33,16 +33,32 @@ Overlay keys:
 
 ## Configuration
 
-`config.json` is empty and unused.
+Set fallback model choices in `<agentDir>/extensions/btw/config.json`:
 
-The side model comes from the global `enabledModels` setting, not a per-extension
-file. `Tab` cycles the session's scoped models (`ctx.scopedModels`, the same set
-as `/scoped-models`) filtered by `modelRegistry.hasConfiguredAuth`. If no scoped
-model has credentials, the side agent follows the main session's model.
+```json
+{
+  "models": ["anthropic/claude-sonnet-4-5", "openai/gpt-5"]
+}
+```
+
+`Tab` cycles the session's scoped models (`ctx.scopedModels`, the same set as
+`/scoped-models`) filtered by `modelRegistry.hasConfiguredAuth`. Scoped models
+come from `--models` or the global `enabledModels` setting.
+
+Only when `ctx.scopedModels` is empty does the side agent use the config's
+`models` list, in order. Entries must be exact `provider/model` references, not
+patterns or thinking-level suffixes. Unknown models and models without configured
+credentials are skipped. The config is read when the overlay opens or refocuses,
+on each question, and when `Tab` cycles models.
+
+A missing or invalid config, or an empty model list, provides no fallback choices.
+If no model choices are usable, the side agent follows the main session's model.
+A nonempty scoped list with no credentials does not use the config list.
 
 Thinking level follows the main session (`pi.getThinkingLevel()`), or a scoped
 model's pinned level from the `enabledModels` pattern (e.g.
-`provider/model:high`) when one is selected.
+`provider/model:high`) when one is selected. Configured fallback models use the
+main session's thinking level.
 
 Caps: 20 history exchanges per side session, 10 side sessions maximum (oldest
 evicted). `/new`, restarts, and reloads clear the side threads.
@@ -51,10 +67,10 @@ evicted). `/new`, restarts, and reloads clear the side threads.
 
 - **Model selection.** Removed `~/.pi/agent/btw.json` pinning (`model` /
   `thinking`, `readBtwModelResolution`, `BTW_CONFIG_FILENAME`,
-  `BTW_THINKING_LEVELS`). The side model now comes from the global
-  `enabledModels` setting via `ctx.scopedModels` + `Tab` cycling, filtered by
-  configured auth. Thinking follows the main session or the scoped model's
-  pinned level.
+  `BTW_THINKING_LEVELS`). The side model comes from `ctx.scopedModels` + `Tab`
+  cycling, or the extension config's `models` list when no scoped models exist.
+  Both lists are filtered by configured auth. Thinking follows the main session
+  or the scoped model's pinned level.
 - **Multi-session.** Upstream keeps one sub-session per pi session. This fork
   keeps up to 10 `BtwSession`s (`Alt+N` new, `Alt+←`/`Alt+→` switch), with
   oldest eviction.
@@ -75,7 +91,7 @@ evicted). `/new`, restarts, and reloads clear the side threads.
   line rewritten: `alt+n new · alt+c copy · ←→ history · alt+←→ session · alt+/
   editor · tab model`.
 - **File layout.** Upstream is a single `extensions/btw.ts`. This fork is
-  `index.ts` plus an empty, unused `config.json`.
+  `index.ts` plus a `config.json` for fallback model choices.
 
 ## Unchanged from upstream
 
