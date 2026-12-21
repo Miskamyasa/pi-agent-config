@@ -25,7 +25,7 @@ settings change.
 ## Setup
 
 1. Start the proxy. Default address: `http://localhost:8317`.
-2. Set `CPA_BASE_URL` when the proxy runs elsewhere. The extension appends
+2. Set `AI_PROXY_URL` when the proxy runs elsewhere. The extension appends
    `/v1`.
 3. Set `CPA_API_KEY` to a proxy client key. pi uses it for the catalog fetch and
    for the requests to the proxy. For the catalog fetch, the extension sends
@@ -109,7 +109,7 @@ Otherwise, the model accepts text only.
 
 ## Troubleshooting
 
-- `AI Gateway: could not load models` at startup — the proxy is down, `CPA_BASE_URL`
+- `AI Gateway: could not load models` at startup — the proxy is down, `AI_PROXY_URL`
   is wrong, or the proxy rejected the key. Check `GET <baseUrl>/v1/models`.
 - A model is missing from `/model` — `cpa` has no usable credentials, or the
   catalog does not contain the id. Check `CPA_API_KEY`, run `/gw:refresh`, and

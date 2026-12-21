@@ -29,8 +29,10 @@ async function fetchModelEntries(baseUrl: string, ctx: ExtensionContext): Promis
 }
 
 export function createCatalog() {
-  const envUrl = typeof process !== "undefined" ? process.env.CPA_BASE_URL : undefined
-  // An empty CPA_BASE_URL means "not set", so the fallback covers it too.
+  const envUrl = typeof process !== "undefined"
+    ? process.env.AI_PROXY_URL
+    : undefined
+  // An empty AI_PROXY_URL means "not set", so the fallback covers it too.
   const baseUrl = envUrl === undefined || envUrl === "" ? DEFAULT_BASE_URL : envUrl
   const cache = createCache()
   const loadModelMetadata = createMetadataLoader()

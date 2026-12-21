@@ -7,6 +7,9 @@
       },
       "exposure": "direct",
       "description": "Search the web and read web pages with Exa."
+    },
+    "playwright": {
+      "url": "http://playwright:8931/mcp"
     }
   }
 }
