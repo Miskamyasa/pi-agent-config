@@ -7,8 +7,6 @@
   "theme": "e-ink",
   "tuiMode": "fullscreen",
   "packages": ["npm:pi-tool-display"],
-  "extensions": ["-builtin:codemode"],
-  "defaultTools": ["-codemode"],
   "hideThinkingBlock": true,
   "enableSkillCommands": false,
   "showHardwareCursor": false,
