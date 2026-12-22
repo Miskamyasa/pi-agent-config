@@ -105,12 +105,6 @@ Use `bash` only for:
 - `mv`
 - `env`, except the cases where user directly asks for.
 
-## Codemode
-
-- Use codemode for its model APIs and for processing results from non-file-inspection tools.
-- Batching calls alone is not a reason to use codemode.
-- Do not assume nested calls preserve the behavior of direct calls.
-
 # Output
 
 - Never blame yourself and simply state what we need to do instead.
