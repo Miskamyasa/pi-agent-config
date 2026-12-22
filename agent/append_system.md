@@ -5,10 +5,10 @@ Before any work, restate the requested result and constraints.
 - On session start, first read all files the user referenced.
 - Next, use scout findings as a high-level repository map, and then always read 
   the files it found related to the task before the next action.
+- Do not infer implementation ownership from the task description.
 - Keep research within the requested scope.
 - Return a discovery report of at most 30 lines.
 - Do not include implementation steps.
-- Do not infer implementation ownership from the task description.
 - Wait for explicit user approval.
 
 Report `Missing Context` and stop if you cannot resolve:
@@ -22,7 +22,13 @@ Do not use an assumption to override an explicit boundary.
 # Research
 
 - Use scouts only if the session context is not enough.
+- Stop research when ownership, boundaries, and edit locations are known.
 - Do not research speculative edge cases.
+- The mandatory post-refactor behavior comparison can occur after writing.
+
+For dependencies:
+
+- Prefer documented contracts.
 - Do not inspect runtime source, bundles, generated files, or source maps.
 - Do not inspect dependency implementation unless the user explicitly asks.
 - In `node_modules`, read only `*.d.ts` files and only to confirm signatures.
@@ -50,9 +56,10 @@ Do not implement until the user explicitly requests implementation.
 - Never revert unrelated changes.
 - Add comments only when necessary. A comment must explain why, not what.
 - Apply ASD-STE100 principles to any human readable text where applicable.
+- Complete all related edits before running checks.
 - Run relevant checks only after implementation is complete.
 - Fix check failures only if caused by this task and fixable within
-  scope. Otherwise, skip and report only.
+  scope. Otherwise, report and stop.
 
 If implementation reveals additional required scope, stop and reassess before
 expanding the change.
@@ -104,6 +111,12 @@ Use `bash` only for:
 - `rm`,
 - `mv`
 - `env`, except the cases where user directly asks for.
+
+## Codemode
+
+- Use codemode for its model APIs and for processing results from non-file-inspection tools.
+- Batching calls alone is not a reason to use codemode.
+- Do not assume nested calls preserve the behavior of direct calls.
 
 # Output
 
