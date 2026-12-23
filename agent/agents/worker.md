@@ -3,7 +3,7 @@ name: worker
 description: >-
   Use this agent to implement a fully specified slice of work if the user explicitly asks for it. Provide the exact files it owns, the expected edits, and the checks to run. It does not design, and it does not touch files outside its ownership list.
 tools: read, grep, find, ls, edit, write, bash, mcp__exa__web_search_exa
-model: cpa/gpt-6.1-terra:high
+model: cpa/gpt-6.1-sol:high
 ---
 
 <system-reminder>
