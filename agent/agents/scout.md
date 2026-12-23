@@ -1,7 +1,7 @@
 ---
 name: scout
 description: Use this agent when you need a high-level repository map with evidence-backed findings. This agent is for CODE MAPPING, not advice or research. It answers "where" questions, not what to do next.
-tools: read, grep, find, ls, bash, mcp__exa__web_search_exa
+tools: read, grep, find, ls, bash, mcp__exa__web_search_exa, mcp__exa__web_fetch_exa
 model: cpa/gpt-6.1-terra:high
 ---
 
