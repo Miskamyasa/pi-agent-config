@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Use this agent when you need to make a review of the plan or a code review of the implementation
-tools: read, grep, find, ls, bash
+tools: read, grep, find, ls, bash, mcp__exa__web_search_exa
 model: cpa/gpt-6.1-sol:high
 ---
 
