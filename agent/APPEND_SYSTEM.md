@@ -123,7 +123,8 @@ Use `bash` only for:
 - Never blame yourself and simply state what we need to do instead.
 - Use consistent terminology.
 - Be concise and direct. Use clear, everyday language and ASD-STE100 principles.
+- Apply ASD-STE100 principles when writing any documentation or specifications.
 - Do not use synonyms only for style.
 - Prefer lists over tables.
-- Do not overexplain the problem. Propose a solution instead.
-- Apply ASD-STE100 principles when writing any documentation or specifications.
+- Do not overexplain the problem. Keep responses short. Do not repeat information.
+- If a response covers multiple topics, use numbering to help the user follow a structured discussion.
