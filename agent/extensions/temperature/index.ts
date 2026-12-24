@@ -4,9 +4,9 @@
  * Reads a flat map from agent/extensions/temperature/config.json:
  *   { "*": 0.2, "provider/model": 0.7, "model-id": null }
  * "*" applies to every model. A bare key matches the model id under any
- * provider. A null value (read as undefined) explicitly leaves a model
- * untouched. The most specific key wins: "provider/model", then bare
- * model id, then "*".
+ * provider. Model-id patterns support "*" wildcards. A null value (read as
+ * undefined) explicitly leaves a model untouched. Precedence: exact
+ * "provider/model", exact model id, first matching pattern, then "*".
  */
 import {readFile} from "node:fs/promises"
 import {join} from "node:path"
@@ -58,7 +58,7 @@ async function loadConfig(): Promise<LoadedConfig> {
 }
 
 /**
- * Most specific key wins: "provider/model", then bare model id, then "*".
+ * Exact keys win over patterns; the first matching pattern wins over "*".
  * An undefined entry means "leave untouched" and suppresses less specific keys.
  */
 export function resolveTemperature(
@@ -66,12 +66,23 @@ export function resolveTemperature(
   provider: string,
   modelId: string,
 ): number | undefined {
-  for (const key of [`${provider}/${modelId}`, modelId, "*"]) {
+  for (const key of [`${provider}/${modelId}`, modelId]) {
     if (values.has(key)) {
       return values.get(key)
     }
   }
-  return undefined
+  for (const [pattern, value] of values) {
+    if (pattern === "*" || !pattern.includes("*")) {
+      continue
+    }
+    const source = pattern.split("*")
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join(".*")
+    if (new RegExp(`^${source}$`).test(modelId)) {
+      return value
+    }
+  }
+  return values.get("*")
 }
 
 export default async function temperature(pi: ExtensionAPI): Promise<void> {
